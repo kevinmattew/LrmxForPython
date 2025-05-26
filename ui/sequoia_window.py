@@ -1,4 +1,4 @@
-# LrmxForPython/ui/sequoia_window.py (修正版 v5 - 调整学历布局)
+# LrmxForPython/ui/sequoia_window.py (修正版 v10 - 调整底部信息布局)
 import sys
 import os
 import base64
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QSizePolicy, QSpacerItem,
     QFileDialog, QMessageBox
 )
-from PySide6.QtGui import QIcon, QPixmap, QFont
+from PySide6.QtGui import QIcon, QPixmap, QFont, QFontMetrics
 from PySide6.QtCore import Qt, QSize, Signal, QThread
 
 # 导入您现有的核心逻辑
@@ -54,6 +54,7 @@ QLineEdit, QTextEdit {
     background-color: #FFFFFF; font-size: 13px;
 }
 QLineEdit:read-only, QTextEdit:read-only { background-color: #F0F0F0; border: 1px solid #E0E0E0; }
+QTextEdit[readOnly="true"] { padding-top: 6px; padding-bottom: 6px; }
 QTableWidget {
     border: 1px solid #E0E0E0; border-radius: 5px; gridline-color: #E0E0E0; font-size: 13px;
 }
@@ -127,106 +128,102 @@ class GanbuDetailView(QScrollArea):
         self.main_layout.setContentsMargins(20, 20, 20, 20)
         self.main_layout.setSpacing(15)
         self._create_basic_info_group()
-        self._create_education_group() # 修改了这个方法
+        self._create_education_group()
         self._create_zhiwu_group()
         self._create_jianli_group()
         self._create_jiating_group()
+        self._create_submission_info_group() # <-- 新增方法调用
         self.main_layout.addStretch()
 
     def _create_field_read_only(self):
-        """Helper to create a standard readonly QLineEdit."""
         field = QLineEdit()
         field.setReadOnly(True)
         return field
 
+    def _create_grid_field_helper(self, label_text):
+        label = QLabel(label_text + ":")
+        label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        field = self._create_field_read_only()
+        return label, field
+
     def _create_basic_info_group(self):
         group = QGroupBox("基本信息")
         group_layout = QVBoxLayout(group)
-
         top_h_layout = QHBoxLayout()
         grid_widget = QWidget()
         grid_layout = QGridLayout(grid_widget)
         grid_layout.setContentsMargins(0, 0, 0, 0)
-        grid_layout.setHorizontalSpacing(15)
-        grid_layout.setVerticalSpacing(12)
+        grid_layout.setHorizontalSpacing(15); grid_layout.setVerticalSpacing(12)
 
-        def create_grid_field(label_text):
-            label = QLabel(label_text + ":")
-            label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            field = self._create_field_read_only()
-            return label, field
-
-        l_xingming, self.f_xingming = create_grid_field("姓名")
-        l_xingbie, self.f_xingbie = create_grid_field("性别")
-        l_csny, self.f_csny = create_grid_field("出生年月")
+        l_xingming, self.f_xingming = self._create_grid_field_helper("姓名")
+        l_xingbie, self.f_xingbie = self._create_grid_field_helper("性别")
+        l_csny, self.f_csny = self._create_grid_field_helper("出生年月")
         grid_layout.addWidget(l_xingming, 0, 0); grid_layout.addWidget(self.f_xingming, 0, 1)
         grid_layout.addWidget(l_xingbie, 0, 2); grid_layout.addWidget(self.f_xingbie, 0, 3)
         grid_layout.addWidget(l_csny, 0, 4); grid_layout.addWidget(self.f_csny, 0, 5)
 
-        l_minzu, self.f_minzu = create_grid_field("民族")
-        l_jiguan, self.f_jiguan = create_grid_field("籍贯")
-        l_csd, self.f_csd = create_grid_field("出生地")
+        l_minzu, self.f_minzu = self._create_grid_field_helper("民族")
+        l_jiguan, self.f_jiguan = self._create_grid_field_helper("籍贯")
+        l_csd, self.f_csd = self._create_grid_field_helper("出生地")
         grid_layout.addWidget(l_minzu, 1, 0); grid_layout.addWidget(self.f_minzu, 1, 1)
         grid_layout.addWidget(l_jiguan, 1, 2); grid_layout.addWidget(self.f_jiguan, 1, 3)
         grid_layout.addWidget(l_csd, 1, 4); grid_layout.addWidget(self.f_csd, 1, 5)
 
-        l_rdsj, self.f_rdsj = create_grid_field("入党时间")
-        l_cjgzsj, self.f_cjgzsj = create_grid_field("参加工作")
-        l_jkzk, self.f_jkzk = create_grid_field("健康状况")
+        l_rdsj, self.f_rdsj = self._create_grid_field_helper("入党时间")
+        l_cjgzsj, self.f_cjgzsj = self._create_grid_field_helper("参加工作")
+        l_jkzk, self.f_jkzk = self._create_grid_field_helper("健康状况")
         grid_layout.addWidget(l_rdsj, 2, 0); grid_layout.addWidget(self.f_rdsj, 2, 1)
         grid_layout.addWidget(l_cjgzsj, 2, 2); grid_layout.addWidget(self.f_cjgzsj, 2, 3)
         grid_layout.addWidget(l_jkzk, 2, 4); grid_layout.addWidget(self.f_jkzk, 2, 5)
 
-        l_zyjszw, self.f_zyjszw = create_grid_field("专业技术职务")
-        l_sxzy, self.f_sxzy = create_grid_field("熟悉专业专长")
-        grid_layout.addWidget(l_zyjszw, 3, 0); grid_layout.addWidget(self.f_zyjszw, 3, 1, 1, 2)
-        grid_layout.addWidget(l_sxzy, 3, 3); grid_layout.addWidget(self.f_sxzy, 3, 4, 1, 3)
+        l_zyjszw, self.f_zyjszw = self._create_grid_field_helper("专业技术职务")
+        l_sxzy, self.f_sxzy = self._create_grid_field_helper("熟悉专业专长")
+        grid_layout.addWidget(l_zyjszw, 3, 0); grid_layout.addWidget(self.f_zyjszw, 3, 1)
+        grid_layout.addWidget(l_sxzy, 3, 2); grid_layout.addWidget(self.f_sxzy, 3, 3, 1, 3)
 
-        grid_layout.setColumnStretch(1, 2); grid_layout.setColumnStretch(3, 2)
-        grid_layout.setColumnStretch(5, 2); grid_layout.setColumnStretch(0, 0)
+        grid_layout.setColumnStretch(1, 1); grid_layout.setColumnStretch(3, 1)
+        grid_layout.setColumnStretch(5, 1); grid_layout.setColumnStretch(0, 0)
         grid_layout.setColumnStretch(2, 0); grid_layout.setColumnStretch(4, 0)
 
         top_h_layout.addWidget(grid_widget, 4)
-
         photo_label = QLabel("照片"); photo_label.setFixedSize(130, 173)
         photo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         photo_label.setStyleSheet("border: 1px dashed #AAAAAA; background-color: #F0F0F0;")
         self.f_zhaopian = photo_label
         top_h_layout.addWidget(photo_label, 0, Qt.AlignmentFlag.AlignTop)
-
         group_layout.addLayout(top_h_layout)
         self.main_layout.addWidget(group)
 
     def _create_education_group(self):
         group = QGroupBox("学历学位")
-        layout = QGridLayout(group) # 使用 QGridLayout
-        layout.setHorizontalSpacing(15)
-        layout.setVerticalSpacing(12)
+        layout = QGridLayout(group)
+        layout.setHorizontalSpacing(15); layout.setVerticalSpacing(6)
 
-        def create_grid_field(label_text):
-            label = QLabel(label_text + ":")
+        def create_edu_label(text):
+            label = QLabel(text + ":")
             label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            field = self._create_field_read_only()
-            return label, field
+            return label
+        def create_two_line_field_widget():
+            widget = QWidget(); v_layout = QVBoxLayout(widget)
+            v_layout.setContentsMargins(0,0,0,0); v_layout.setSpacing(2)
+            line1 = self._create_field_read_only(); line2 = self._create_field_read_only()
+            v_layout.addWidget(line1); v_layout.addWidget(line2)
+            return widget, line1, line2
 
-        # --- 第 0 行: 全日制教育 + 毕业院校系 ---
-        l_qrz_xlxw, self.f_qrz_xlxw = create_grid_field("全日制教育")
-        l_qrz_byyx, self.f_qrz_byyx = create_grid_field("毕业院校系")
-        layout.addWidget(l_qrz_xlxw, 0, 0,2,1) # 占据两行
-        layout.addWidget(self.f_qrz_xlxw, 0, 1,2,2) # 占据两行 两列
-        layout.addWidget(l_qrz_byyx, 0, 3,2,1)
-        layout.addWidget(self.f_qrz_byyx, 0, 4,2,2) # 占据两行 两列
+        qrz_label = create_edu_label("全日制教育")
+        qrz_field_widget, self.f_qrz_xl, self.f_qrz_xw = create_two_line_field_widget()
+        qrz_byyx_label = create_edu_label("毕业院校系")
+        qrz_byyx_widget, self.f_qrz_byyx_xl, self.f_qrz_byyx_xw = create_two_line_field_widget()
+        layout.addWidget(qrz_label, 0,0,2,1); layout.addWidget(qrz_field_widget,0,1,2,1)
+        layout.addWidget(qrz_byyx_label,0,2,2,1); layout.addWidget(qrz_byyx_widget,0,3,2,1)
 
-        # --- 第 1 行: 在职教育 + 毕业院校系 ---
-        l_zz_xlxw, self.f_zz_xlxw = create_grid_field("在职教育")
-        l_zz_byyx, self.f_zz_byyx = create_grid_field("毕业院校系")
-        layout.addWidget(l_zz_xlxw, 2, 0,2, 1)
-        layout.addWidget(self.f_zz_xlxw, 2, 1,2, 2) # 占据两行 两列
-        layout.addWidget(l_zz_byyx, 2, 3, 2, 1)
-        layout.addWidget(self.f_zz_byyx, 2, 4, 2, 2) # 占据两行 两列
-
-        
-
+        zz_label = create_edu_label("在职教育")
+        zz_field_widget, self.f_zz_xl, self.f_zz_xw = create_two_line_field_widget()
+        zz_byyx_label = create_edu_label("毕业院校系")
+        zz_byyx_widget, self.f_zz_byyx_xl, self.f_zz_byyx_xw = create_two_line_field_widget()
+        layout.addWidget(zz_label,2,0,2,1); layout.addWidget(zz_field_widget,2,1,2,1)
+        layout.addWidget(zz_byyx_label,2,2,2,1); layout.addWidget(zz_byyx_widget,2,3,2,1)
+        layout.setColumnStretch(1,1); layout.setColumnStretch(3,3)
         self.main_layout.addWidget(group)
 
     def _create_zhiwu_group(self):
@@ -234,11 +231,10 @@ class GanbuDetailView(QScrollArea):
         layout = QFormLayout(group)
         layout.setHorizontalSpacing(20); layout.setVerticalSpacing(10)
         layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        self.f_xrzw = QLineEdit(); self.f_xrzw.setReadOnly(True)
-        self.f_nrzw = QLineEdit(); self.f_nrzw.setReadOnly(True)
-        self.f_nmzw = QLineEdit(); self.f_nmzw.setReadOnly(True)
-        layout.addRow("现任职务:", self.f_xrzw)
-        layout.addRow("拟任职务:", self.f_nrzw)
+        layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        self.f_xrzw = self._create_field_read_only(); self.f_nrzw = self._create_field_read_only()
+        self.f_nmzw = self._create_field_read_only()
+        layout.addRow("现任职务:", self.f_xrzw); layout.addRow("拟任职务:", self.f_nrzw)
         layout.addRow("拟免职务:", self.f_nmzw)
         self.main_layout.addWidget(group)
 
@@ -253,7 +249,7 @@ class GanbuDetailView(QScrollArea):
         group = QGroupBox("家庭成员")
         layout = QVBoxLayout(group)
         self.f_jiating = QTableWidget(); self.f_jiating.setColumnCount(5)
-        self.f_jiating.setHorizontalHeaderLabels(["称谓", "姓名", "年龄", "政治面貌", "工作单位及职务"])
+        self.f_jiating.setHorizontalHeaderLabels(["称谓","姓名","年龄","政治面貌","工作单位及职务"])
         self.f_jiating.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.f_jiating.horizontalHeader().setStretchLastSection(True)
         self.f_jiating.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -261,23 +257,72 @@ class GanbuDetailView(QScrollArea):
         layout.addWidget(self.f_jiating)
         self.main_layout.addWidget(group)
 
+    # --- 新增方法：创建呈报单位及填报信息组 ---
+    def _create_submission_info_group(self):
+        group = QGroupBox("呈报单位及填报信息")
+        layout = QGridLayout(group) # 使用 QGridLayout
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(12)
+
+        # 第 0 行: 呈报单位
+        l_chengbaodanwei, self.f_chengbaodanwei = self._create_grid_field_helper("呈报单位")
+        layout.addWidget(l_chengbaodanwei, 0, 0)
+        layout.addWidget(self.f_chengbaodanwei, 0, 1, 1, 7) # 跨越后续所有列 (假设共8列: 0-1标, 2-3 值, 4-5标, 6-7值)
+
+        # 第 1 行: 身份证号, 年龄计算时点, 填表时间, 填表人
+        l_shenfenzheng, self.f_shenfenzheng = self._create_grid_field_helper("身份证号")
+        l_jisuanageshijian, self.f_jisuanageshijian = self._create_grid_field_helper("年龄计算至") # 标签改为“年龄计算至”
+        l_tianbiaoshijian, self.f_tianbiaoshijian = self._create_grid_field_helper("填表时间")
+        l_tianbiaoren, self.f_tianbiaoren = self._create_grid_field_helper("填表人")
+
+        layout.addWidget(l_shenfenzheng, 1, 0)
+        layout.addWidget(self.f_shenfenzheng, 1, 1)
+        layout.addWidget(l_jisuanageshijian, 1, 2)
+        layout.addWidget(self.f_jisuanageshijian, 1, 3)
+        layout.addWidget(l_tianbiaoshijian, 1, 4)
+        layout.addWidget(self.f_tianbiaoshijian, 1, 5)
+        layout.addWidget(l_tianbiaoren, 1, 6)
+        layout.addWidget(self.f_tianbiaoren, 1, 7)
+
+        # 设置列拉伸
+        layout.setColumnStretch(1, 3) # 身份证号字段
+        layout.setColumnStretch(3, 1) # 年龄计算时点字段
+        layout.setColumnStretch(5, 1) # 填表时间字段
+        layout.setColumnStretch(7, 1) # 填表人字段
+        # 确保标签列不拉伸
+        layout.setColumnStretch(0, 0)
+        layout.setColumnStretch(2, 0)
+        layout.setColumnStretch(4, 0)
+        layout.setColumnStretch(6, 0)
+
+        self.main_layout.addWidget(group)
+
     def display_ganbu(self, ganbu: GanBu):
         if not ganbu: self.clear_view(); return
-        self.f_xingming.setText(ganbu.XingMing)
-        self.f_xingbie.setText(ganbu.XingBie)
+        self.f_xingming.setText(ganbu.XingMing); self.f_xingbie.setText(ganbu.XingBie)
         csny_text = f"{ganbu.ChuShengNianYue[0:6]} ({ganbu.NianLing}岁)" if len(ganbu.ChuShengNianYue or "") >= 6 else f"({ganbu.NianLing}岁)"
         self.f_csny.setText(csny_text)
         self.f_minzu.setText(ganbu.MinZu); self.f_jiguan.setText(ganbu.JiGuan)
         self.f_csd.setText(ganbu.ChuShengDi); self.f_rdsj.setText(ganbu.RuDangShiJian)
         self.f_cjgzsj.setText(ganbu.CanJiaGongZuoShiJian); self.f_jkzk.setText(ganbu.JianKangZhuangKuang)
         self.f_zyjszw.setText(ganbu.ZhuanYeJiShuZhiWu); self.f_sxzy.setText(ganbu.ShuXiZhuanYeYouHeZhuanChang)
-        # 学历赋值 (合并)
-        self.f_qrz_xlxw.setText(f"{ganbu.QuanRiZhiJiaoYu_XueLi or ''} {ganbu.QuanRiZhiJiaoYu_XueWei or ''}".strip())
-        self.f_qrz_byyx.setText(ganbu.QuanRiZhiJiaoYu_XueLi_BiYeYuanXiaoXi)
-        self.f_zz_xlxw.setText(f"{ganbu.ZaiZhiJiaoYu_XueLi or ''} {ganbu.ZaiZhiJiaoYu_XueWei or ''}".strip())
-        self.f_zz_byyx.setText(ganbu.ZaiZhiJiaoYu_XueLi_BiYeYuanXiaoXi)
+        
+        self.f_qrz_xl.setText(ganbu.QuanRiZhiJiaoYu_XueLi); self.f_qrz_xw.setText(ganbu.QuanRiZhiJiaoYu_XueWei)
+        self.f_qrz_byyx_xl.setText(ganbu.QuanRiZhiJiaoYu_XueLi_BiYeYuanXiaoXi); self.f_qrz_byyx_xw.setText(ganbu.QuanRiZhiJiaoYu_XueWei_BiYeYuanXiaoXi)
+        self.f_zz_xl.setText(ganbu.ZaiZhiJiaoYu_XueLi); self.f_zz_xw.setText(ganbu.ZaiZhiJiaoYu_XueWei)
+        self.f_zz_byyx_xl.setText(ganbu.ZaiZhiJiaoYu_XueLi_BiYeYuanXiaoXi); self.f_zz_byyx_xw.setText(ganbu.ZaiZhiJiaoYu_XueWei_BiYeYuanXiaoXi)
+        
         self.f_xrzw.setText(ganbu.XianRenZhiWu); self.f_nrzw.setText(ganbu.NiRenZhiWu)
         self.f_nmzw.setText(ganbu.NiMianZhiWu)
+
+        # --- 新增：填充呈报单位及填报信息 ---
+        self.f_chengbaodanwei.setText(ganbu.ChengBaoDanWei)
+        self.f_shenfenzheng.setText(ganbu.ShenFenZheng)
+        self.f_jisuanageshijian.setText(ganbu.JiSuanNianLingShiJian)
+        self.f_tianbiaoshijian.setText(ganbu.TianBiaoShiJian)
+        self.f_tianbiaoren.setText(ganbu.TianBiaoRen)
+        # --- 结束新增 ---
+
         jianli_text = "\n".join([f"{jl.KaiShiNianYue}--{jl.JieSuNianYue}  {jl.JingLi}" for jl in ganbu.JianLi])
         self.f_jianli.setText(jianli_text)
         self.f_jiating.setRowCount(len(ganbu.JiaTingChengYuan))
@@ -296,10 +341,26 @@ class GanbuDetailView(QScrollArea):
         except Exception as e: print(f"Error loading photo: {e}"); self.f_zhaopian.setText("照片加载失败"); self.f_zhaopian.setPixmap(QPixmap())
 
     def clear_view(self):
-        for w in self.content_widget.findChildren(QLineEdit): w.clear()
-        for w in self.content_widget.findChildren(QTextEdit): w.clear()
-        self.f_jiating.setRowCount(0)
-        self.f_zhaopian.setText("照片"); self.f_zhaopian.setPixmap(QPixmap())
+        # List all QLineEdit attributes that need to be cleared
+        fields_to_clear_names = [
+            'f_xingming', 'f_xingbie', 'f_csny', 'f_minzu', 'f_jiguan', 'f_csd',
+            'f_rdsj', 'f_cjgzsj', 'f_jkzk', 'f_zyjszw', 'f_sxzy',
+            'f_qrz_xl', 'f_qrz_xw', 'f_qrz_byyx_xl', 'f_qrz_byyx_xw',
+            'f_zz_xl', 'f_zz_xw', 'f_zz_byyx_xl', 'f_zz_byyx_xw',
+            'f_xrzw', 'f_nrzw', 'f_nmzw',
+            'f_chengbaodanwei', 'f_shenfenzheng', 'f_jisuanageshijian',
+            'f_tianbiaoshijian', 'f_tianbiaoren'
+        ]
+        for field_name_str in fields_to_clear_names:
+            if hasattr(self, field_name_str):
+                field = getattr(self, field_name_str)
+                if isinstance(field, QLineEdit):
+                    field.clear()
+        
+        if hasattr(self, 'f_jianli'): self.f_jianli.clear()
+        if hasattr(self, 'f_jiating'): self.f_jiating.setRowCount(0)
+        if hasattr(self, 'f_zhaopian'):
+            self.f_zhaopian.setText("照片"); self.f_zhaopian.setPixmap(QPixmap())
 
 class SimpleWorkerThread(QThread):
     progress = Signal(int, str, str)
