@@ -600,7 +600,16 @@ class GanbuDetailView(QScrollArea):
     def _parse_date_str(self, date_str):
         if not date_str:
             return QDate()
-        date_str = date_str.replace("-", ".").replace("/", ".")
+        date_str = str(date_str).replace("-", ".").replace("/", ".")
+        
+        if len(date_str) == 6 and date_str.isdigit():
+            try:
+                year = int(date_str[:4])
+                month = int(date_str[4:])
+                return QDate(year, month, 1)
+            except:
+                pass
+                
         parts = date_str.split(".")
         if len(parts) >= 2:
             try:
