@@ -1,17 +1,20 @@
-# LrmxForPython/ui/sequoia_window.py (完整版 - 支持编辑、新建、保存等功能)
+# LrmxForPython/ui/sequoia_window.py (优化版)
 import sys
 import os
 import base64
 import tempfile
+import re
+from datetime import datetime
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QFrame, QSplitter, QScrollArea,
     QGroupBox, QFormLayout, QGridLayout, QLineEdit, QTextEdit,
     QTableWidget, QTableWidgetItem, QHeaderView, QSizePolicy, QSpacerItem,
     QFileDialog, QMessageBox, QListWidget, QListWidgetItem, QComboBox,
-    QDateEdit, QSpinBox, QCheckBox, QDialog, QDialogButtonBox, QTabWidget
+    QDialog, QDialogButtonBox, QTabWidget, QMenuBar, QToolBar, QStatusBar,
+    QInputDialog, QCheckBox, QDateEdit
 )
-from PySide6.QtGui import QIcon, QPixmap, QFont, QFontMetrics, QDesktopServices
+from PySide6.QtGui import QIcon, QPixmap, QFont, QFontMetrics, QDesktopServices, QAction, QKeySequence
 from PySide6.QtCore import Qt, QSize, Signal, QThread, QDate
 
 from core.lrmx_parser import parse_lrmx
@@ -22,147 +25,234 @@ from models.ganbu import GanBu
 from models.jianli import JianLi
 from models.jiatingchengyuan import JiaTingChengYuan
 from ui.main_window import scan_directory
-from utils.tools import calculate_age, get_date_from_id
+from utils.tools import calculate_age, get_date_from_id, is_start_with_number
 
-MACOS_STYLE_SHEET = """
+# 优化的样式表
+OPTIMIZED_STYLE_SHEET = """
 QWidget {
-    font-family: ".SF NS Text", "PingFang SC", "Helvetica Neue", "Arial", sans-serif;
-    background-color: #F9F9F9;
+    font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    background-color: #F0F2F5;
     color: #333333;
 }
-QMainWindow { background-color: #ECECEC; }
-#SidebarWidget { background-color: #E8E8EC; border-right: 1px solid #D1D1D6; }
-#SidebarWidget QPushButton {
-    background-color: transparent; border: none; color: #333333;
-    padding: 10px 15px; text-align: left; font-size: 13px;
-    border-radius: 6px; margin: 2px 8px;
+QMainWindow { background-color: #E5E7EB; }
+
+/* 菜单栏 */
+QMenuBar {
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #D1D5DB;
 }
-#SidebarWidget QPushButton:hover { background-color: #DCDCE0; }
-#SidebarWidget QPushButton:checked { background-color: #007AFF; color: white; font-weight: bold; }
-#SidebarWidget QPushButton::icon { padding-right: 10px; }
-#SidebarWidget QLabel {
-    color: #8A8A8E; font-size: 11px; font-weight: bold;
-    padding: 15px 15px 5px 15px; text-transform: uppercase;
+QMenuBar::item {
+    padding: 8px 16px;
+    background-color: transparent;
+    border-radius: 4px;
+    margin: 2px;
 }
-#MainContentWidget, QScrollArea { background-color: #FFFFFF; border: none; }
+QMenuBar::item:selected {
+    background-color: #2563EB;
+    color: white;
+}
+QMenu {
+    background-color: #FFFFFF;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 8px 24px;
+    border-radius: 4px;
+}
+QMenu::item:selected {
+    background-color: #2563EB;
+    color: white;
+}
+
+/* 工具栏 */
+QToolBar {
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #D1D5DB;
+    spacing: 4px;
+    padding: 4px;
+}
+QToolBar QToolButton {
+    background-color: transparent;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+QToolBar QToolButton:hover {
+    background-color: #E5E7EB;
+}
+
+/* 分组框 */
 QGroupBox {
-    background-color: #FFFFFF; border: 1px solid #E0E0E0;
-    border-radius: 8px; margin-top: 15px; font-size: 14px; font-weight: bold;
+    background-color: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    margin-top: 16px;
+    padding-top: 20px;
+    font-weight: 600;
+    color: #1F2937;
 }
 QGroupBox::title {
-    subcontrol-origin: margin; subcontrol-position: top left;
-    padding: 5px 10px; color: #1C1C1E;
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 4px 12px;
 }
-QLineEdit, QTextEdit {
-    border: 1px solid #D0D0D0; border-radius: 5px; padding: 8px;
-    background-color: #FFFFFF; font-size: 13px;
+
+/* 输入框 */
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox {
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    padding: 8px 10px;
+    background-color: #FFFFFF;
+    selection-background-color: #2563EB;
+    selection-color: white;
 }
-QLineEdit:read-only, QTextEdit:read-only { background-color: #F0F0F0; border: 1px solid #E0E0E0; }
-QTextEdit[readOnly="true"] { padding-top: 6px; padding-bottom: 6px; }
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus {
+    border: 1px solid #2563EB;
+}
+QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QComboBox:hover {
+    border: 1px solid #9CA3AF;
+}
+QComboBox {
+    padding: 6px 10px;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+QComboBox::down-arrow {
+    image: none;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid #6B7280;
+    width: 0;
+    height: 0;
+}
+
+/* 按钮 */
+QPushButton {
+    background-color: #F3F4F6;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: 13px;
+}
+QPushButton:hover {
+    background-color: #E5E7EB;
+    border-color: #9CA3AF;
+}
+QPushButton:pressed {
+    background-color: #D1D5DB;
+}
+QPushButton#primaryBtn {
+    background-color: #2563EB;
+    color: white;
+    border: none;
+}
+QPushButton#primaryBtn:hover {
+    background-color: #1D4ED8;
+}
+
+/* 表格 */
 QTableWidget {
-    border: 1px solid #E0E0E0; border-radius: 5px; gridline-color: #E0E0E0; font-size: 13px;
+    background-color: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    gridline-color: #F3F4F6;
 }
 QHeaderView::section {
-    background-color: #F2F2F7; padding: 6px; border: none;
-    border-bottom: 1px solid #E0E0E0; font-weight: bold;
+    background-color: #F9FAFB;
+    padding: 10px;
+    border: none;
+    border-bottom: 1px solid #E5E7EB;
+    border-right: 1px solid #E5E7EB;
+    font-weight: 600;
+    color: #374151;
 }
-QPushButton {
-    background-color: #F0F0F0; border: 1px solid #C0C0C0;
-    border-radius: 6px; padding: 8px 15px; font-size: 13px;
+QTableWidget::item {
+    padding: 8px;
 }
-QPushButton:hover { background-color: #E0E0E0; }
-QPushButton:pressed { background-color: #D0D0D0; }
-QPushButton:disabled { background-color: #F8F8F8; color: #B0B0B0; }
-QPushButton#primaryBtn {
-    background-color: #007AFF; color: white; border: none;
+QTableWidget::item:selected {
+    background-color: #2563EB;
+    color: white;
 }
-QPushButton#primaryBtn:hover { background-color: #0062CC; }
+QTableWidget::item:hover {
+    background-color: #F3F4F6;
+}
+
+/* 列表 */
 QListWidget {
-    border: 1px solid #E0E0E0; border-radius: 5px; background-color: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    background-color: #FFFFFF;
 }
-QListWidget::item { padding: 8px; border-bottom: 1px solid #F0F0F0; }
-QListWidget::item:selected { background-color: #007AFF; color: white; }
-QListWidget::item:hover { background-color: #F0F0F0; }
-QTabWidget::pane { border: 1px solid #E0E0E0; border-radius: 5px; }
-QTabBar::tab { padding: 8px 16px; margin-right: 2px; }
-QTabBar::tab:selected { background-color: #FFFFFF; border-bottom: 2px solid #007AFF; }
-QTabBar::tab:!selected { background-color: #F0F0F0; }
+QListWidget::item {
+    padding: 10px 14px;
+    border-bottom: 1px solid #F3F4F6;
+}
+QListWidget::item:selected {
+    background-color: #2563EB;
+    color: white;
+}
+QListWidget::item:hover {
+    background-color: #F3F4F6;
+}
+
+/* 状态栏 */
+QStatusBar {
+    background-color: #FFFFFF;
+    border-top: 1px solid #E5E7EB;
+}
+
+/* 滚动条 */
+QScrollBar:vertical {
+    background-color: #F3F4F6;
+    width: 14px;
+    border-radius: 7px;
+}
+QScrollBar::handle:vertical {
+    background-color: #9CA3AF;
+    min-height: 30px;
+    border-radius: 7px;
+    margin: 3px;
+}
+QScrollBar::handle:vertical:hover {
+    background-color: #6B7280;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
 """
 
-def get_icon(name):
-    return QIcon()
-
-class SidebarButton(QPushButton):
-    def __init__(self, text, icon_name=""):
-        super().__init__(text)
-        if icon_name: self.setIcon(get_icon(icon_name))
-        self.setCheckable(True)
-        self.setAutoExclusive(True)
-        self.setIconSize(QSize(18, 18))
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-class SidebarWidget(QWidget):
-    action_triggered = Signal(str)
-    def __init__(self):
-        super().__init__()
-        self.setObjectName("SidebarWidget")
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(0, 10, 0, 10)
-        self.layout.setSpacing(0)
-        self._add_group("文件", [
-            ("新建", "new", "new_file"), ("打开文件夹", "open", "open_file"),
-            ("保存", "save", "save_file"), ("另存为", "save_as", "save_as_file"),
-            ("导出Word", "word", "export_word"), ("打印预览", "print", "print_preview"),
-        ])
-        self._add_group("编辑", [
-            ("添加简历条目", "add_jianli", "add_jianli"),
-            ("添加家庭成员", "add_jiating", "add_jiating"),
-            ("删除简历条目", "del_jianli", "del_jianli"),
-            ("删除家庭成员", "del_jiating", "del_jiating"),
-        ])
-        self._add_group("处理", [
-            ("批量修改", "edit", "batch_modify"), ("批量导出 Word", "word", "batch_word"),
-            ("输出 Excel", "excel", "export_excel"),
-        ])
-        self._add_group("导航", [
-            ("上一个", "prev", "prev_item"), ("下一个", "next", "next_item"),
-            ("人员排序", "sort", "sort_items"),
-        ])
-        self.layout.addStretch()
-        first_button = self.findChild(QPushButton)
-        if first_button: first_button.setChecked(True)
-
-    def _add_group(self, title, buttons_info):
-        self.layout.addWidget(QLabel(title))
-        for text, icon, action_id in buttons_info:
-            btn = SidebarButton(text, icon)
-            btn.clicked.connect(lambda checked, aid=action_id: self.action_triggered.emit(aid))
-            self.layout.addWidget(btn)
 
 class JianLiEditDialog(QDialog):
     def __init__(self, parent=None, jianli=None):
         super().__init__(parent)
         self.setWindowTitle("编辑简历条目")
-        self.setMinimumWidth(400)
+        self.setMinimumWidth(450)
+        self.setMaximumWidth(600)
         self.jianli = jianli if jianli else JianLi()
         self.setup_ui()
         
     def setup_ui(self):
         layout = QVBoxLayout(self)
+        
         form = QFormLayout()
         
         self.start_edit = QLineEdit(self.jianli.KaiShiNianYue)
-        self.start_edit.setPlaceholderText("如: 2000.09")
+        self.start_edit.setPlaceholderText("例如: 2015.07 或 2015-07")
         form.addRow("开始年月:", self.start_edit)
         
         self.end_edit = QLineEdit(self.jianli.JieSuNianYue)
-        self.end_edit.setPlaceholderText("如: 2004.07 或 至今")
+        self.end_edit.setPlaceholderText("例如: 2020.03 或 至今")
         form.addRow("结束年月:", self.end_edit)
         
         self.content_edit = QTextEdit()
         self.content_edit.setPlainText(self.jianli.JingLi)
-        self.content_edit.setPlaceholderText("经历描述...")
-        self.content_edit.setMaximumHeight(100)
+        self.content_edit.setPlaceholderText("请输入经历描述...")
+        self.content_edit.setMaximumHeight(120)
         form.addRow("经历:", self.content_edit)
         
         layout.addLayout(form)
@@ -179,39 +269,52 @@ class JianLiEditDialog(QDialog):
         jl.JingLi = self.content_edit.toPlainText().strip()
         return jl
 
+
 class JiaTingEditDialog(QDialog):
-    def __init__(self, parent=None, jtcy=None):
+    def __init__(self, parent=None, jtcy=None, calc_date=None):
         super().__init__(parent)
         self.setWindowTitle("编辑家庭成员")
-        self.setMinimumWidth(450)
+        self.setMinimumWidth(480)
+        self.setMaximumWidth(600)
         self.jtcy = jtcy if jtcy else JiaTingChengYuan()
+        self.calc_date = calc_date
         self.setup_ui()
         
     def setup_ui(self):
         layout = QVBoxLayout(self)
+        
         form = QFormLayout()
         
-        self.chengwei_edit = QLineEdit(self.jtcy.ChengWei)
-        self.chengwei_edit.setPlaceholderText("如: 妻子、儿子、父亲等")
-        form.addRow("称谓:", self.chengwei_edit)
+        # 称谓
+        self.chengwei_combo = QComboBox()
+        self.chengwei_combo.setEditable(True)
+        common_relations = ["", "父亲", "母亲", "配偶", "儿子", "女儿", "兄弟", "姐妹", "其他"]
+        self.chengwei_combo.addItems(common_relations)
+        if self.jtcy.ChengWei:
+            self.chengwei_combo.setCurrentText(self.jtcy.ChengWei)
+        form.addRow("称谓:", self.chengwei_combo)
         
+        # 姓名
         self.xingming_edit = QLineEdit(self.jtcy.XingMing)
         form.addRow("姓名:", self.xingming_edit)
         
+        # 出生年月
         self.birth_edit = QLineEdit(self.jtcy.ChuShengRiQi)
-        self.birth_edit.setPlaceholderText("如: 198001")
+        self.birth_edit.setPlaceholderText("例如: 1980.05 或 198005")
         form.addRow("出生年月:", self.birth_edit)
         
+        # 政治面貌
         self.zzmm_combo = QComboBox()
         self.zzmm_combo.setEditable(True)
-        self.zzmm_items = ["中共党员", "中共预备党员", "共青团员", "群众", "民主党派成员"]
-        self.zzmm_combo.addItems(self.zzmm_items)
+        zzmm_options = ["", "中共党员", "中共预备党员", "共青团员", "群众", "民主党派成员"]
+        self.zzmm_combo.addItems(zzmm_options)
         if self.jtcy.ZhengZhiMianMao:
             self.zzmm_combo.setCurrentText(self.jtcy.ZhengZhiMianMao)
         form.addRow("政治面貌:", self.zzmm_combo)
         
+        # 工作单位及职务
         self.gzdw_edit = QLineEdit(self.jtcy.GongZuoDanWeiJiZhiWu)
-        self.gzdw_edit.setPlaceholderText("工作单位及职务")
+        self.gzdw_edit.setPlaceholderText("请输入工作单位及职务")
         form.addRow("工作单位及职务:", self.gzdw_edit)
         
         layout.addLayout(form)
@@ -223,12 +326,125 @@ class JiaTingEditDialog(QDialog):
         
     def get_jtcy(self):
         jtcy = JiaTingChengYuan()
-        jtcy.ChengWei = self.chengwei_edit.text().strip()
+        jtcy.ChengWei = self.chengwei_combo.currentText().strip()
         jtcy.XingMing = self.xingming_edit.text().strip()
         jtcy.ChuShengRiQi = self.birth_edit.text().strip()
         jtcy.ZhengZhiMianMao = self.zzmm_combo.currentText().strip()
         jtcy.GongZuoDanWeiJiZhiWu = self.gzdw_edit.text().strip()
+        
+        if jtcy.ChuShengRiQi and len(jtcy.ChuShengRiQi) >= 6:
+            jtcy.NianLing = calculate_age(jtcy.ChuShengRiQi, self.calc_date, "")
+        
         return jtcy
+
+
+class BatchModifyDialog(QDialog):
+    def __init__(self, parent, ganbu_list):
+        super().__init__(parent)
+        self.setWindowTitle("批量修改")
+        self.setMinimumWidth(550)
+        self.setMaximumWidth(700)
+        self.ganbu_list = ganbu_list
+        self.selected_indices = []
+        self.setup_ui()
+        
+    def setup_ui(self):
+        layout = QVBoxLayout(self)
+        
+        info_label = QLabel("请选择要修改的人员和字段：")
+        layout.addWidget(info_label)
+        
+        self.ganbu_list_widget = QListWidget()
+        self.ganbu_list_widget.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
+        self.ganbu_list_widget.setMaximumHeight(200)
+        for i, ganbu in enumerate(self.ganbu_list):
+            if ganbu:
+                name = ganbu.XingMing or f"未命名 {i+1}"
+                item_text = f"{name} (档案 {i+1})"
+                item = QListWidgetItem(item_text)
+                item.setData(Qt.ItemDataRole.UserRole, i)
+                self.ganbu_list_widget.addItem(item)
+        layout.addWidget(self.ganbu_list_widget)
+        
+        btn_select_all = QPushButton("全选")
+        btn_select_all.clicked.connect(self.select_all)
+        btn_select_all.setMaximumWidth(100)
+        layout.addWidget(btn_select_all)
+        
+        field_group = QGroupBox("修改字段")
+        field_layout = QVBoxLayout(field_group)
+        
+        # 呈报单位
+        self.cbdw_check = QCheckBox("呈报单位")
+        self.cbdw_edit = QLineEdit()
+        cbdw_hbox = QHBoxLayout()
+        cbdw_hbox.addWidget(self.cbdw_check)
+        cbdw_hbox.addWidget(self.cbdw_edit)
+        field_layout.addLayout(cbdw_hbox)
+        
+        # 年龄计算至
+        self.jsnl_check = QCheckBox("年龄计算至")
+        self.jsnl_edit = QLineEdit()
+        jsnl_hbox = QHBoxLayout()
+        jsnl_hbox.addWidget(self.jsnl_check)
+        jsnl_hbox.addWidget(self.jsnl_edit)
+        field_layout.addLayout(jsnl_hbox)
+        
+        # 填表时间
+        self.tbsj_check = QCheckBox("填表时间")
+        self.tbsj_edit = QLineEdit()
+        tbsj_hbox = QHBoxLayout()
+        tbsj_hbox.addWidget(self.tbsj_check)
+        tbsj_hbox.addWidget(self.tbsj_edit)
+        field_layout.addLayout(tbsj_hbox)
+        
+        # 填表人
+        self.tbr_check = QCheckBox("填表人")
+        self.tbr_edit = QLineEdit()
+        tbr_hbox = QHBoxLayout()
+        tbr_hbox.addWidget(self.tbr_check)
+        tbr_hbox.addWidget(self.tbr_edit)
+        field_layout.addLayout(tbr_hbox)
+        
+        layout.addWidget(field_group)
+        
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept_and_modify)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+    
+    def select_all(self):
+        self.ganbu_list_widget.selectAll()
+    
+    def accept_and_modify(self):
+        selected_items = self.ganbu_list_widget.selectedItems()
+        if not selected_items:
+            QMessageBox.warning(self, "警告", "请至少选择一个人员")
+            return
+        
+        has_check = self.cbdw_check.isChecked() or self.jsnl_check.isChecked() or \
+                   self.tbsj_check.isChecked() or self.tbr_check.isChecked()
+        if not has_check:
+            QMessageBox.warning(self, "警告", "请至少选择一个字段进行修改")
+            return
+        
+        self.selected_indices = [item.data(Qt.ItemDataRole.UserRole) for item in selected_items]
+        self.apply_changes()
+        self.accept()
+    
+    def apply_changes(self):
+        for idx in self.selected_indices:
+            if 0 <= idx < len(self.ganbu_list) and self.ganbu_list[idx]:
+                g = self.ganbu_list[idx]
+                if self.cbdw_check.isChecked():
+                    g.ChengBaoDanWei = self.cbdw_edit.text()
+                if self.jsnl_check.isChecked():
+                    g.JiSuanNianLingShiJian = self.jsnl_edit.text()
+                if self.tbsj_check.isChecked():
+                    g.TianBiaoShiJian = self.tbsj_edit.text()
+                if self.tbr_check.isChecked():
+                    g.TianBiaoRen = self.tbr_edit.text()
+
 
 class GanbuDetailView(QScrollArea):
     data_changed = Signal()
@@ -243,8 +459,7 @@ class GanbuDetailView(QScrollArea):
         self.setWidget(self.content_widget)
         self.main_layout = QVBoxLayout(self.content_widget)
         self.main_layout.setContentsMargins(20, 20, 20, 20)
-        self.main_layout.setSpacing(15)
-        self._is_edit_mode = True
+        self.main_layout.setSpacing(12)
         self._current_ganbu = None
         self._create_basic_info_group()
         self._create_education_group()
@@ -254,123 +469,200 @@ class GanbuDetailView(QScrollArea):
         self._create_submission_info_group()
         self.main_layout.addStretch()
 
-    def _create_field(self, read_only=False):
+    def _create_field(self):
         field = QLineEdit()
-        field.setReadOnly(read_only)
         field.textChanged.connect(self._on_data_changed)
         return field
+    
+    def _create_combo_field(self, items, editable=True):
+        combo = QComboBox()
+        combo.setEditable(editable)
+        combo.addItems(items)
+        combo.currentTextChanged.connect(self._on_data_changed)
+        return combo
+    
+    def _set_combo_text(self, combo, text):
+        index = combo.findText(text)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+        else:
+            combo.addItem(text)
+            combo.setCurrentIndex(combo.count() - 1)
 
     def _create_grid_field_helper(self, label_text):
         label = QLabel(label_text + ":")
         label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         field = self._create_field()
         return label, field
+    
+    def _create_grid_combo_helper(self, label_text, items, editable=True):
+        label = QLabel(label_text + ":")
+        label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        combo = self._create_combo_field(items, editable)
+        return label, combo
 
     def _create_basic_info_group(self):
         group = QGroupBox("基本信息")
         group_layout = QVBoxLayout(group)
-        top_h_layout = QHBoxLayout()
+        top_hbox = QHBoxLayout()
+        
         grid_widget = QWidget()
         grid_layout = QGridLayout(grid_widget)
         grid_layout.setContentsMargins(0, 0, 0, 0)
-        grid_layout.setHorizontalSpacing(15); grid_layout.setVerticalSpacing(12)
-
+        grid_layout.setHorizontalSpacing(15)
+        grid_layout.setVerticalSpacing(10)
+        
         l_xingming, self.f_xingming = self._create_grid_field_helper("姓名")
-        l_xingbie, self.f_xingbie = self._create_grid_field_helper("性别")
+        self.f_xingming.setPlaceholderText("请输入姓名")
+        l_xingbie, self.f_xingbie = self._create_grid_combo_helper("性别", ["", "男", "女"])
         l_csny, self.f_csny = self._create_grid_field_helper("出生年月")
-        grid_layout.addWidget(l_xingming, 0, 0); grid_layout.addWidget(self.f_xingming, 0, 1)
-        grid_layout.addWidget(l_xingbie, 0, 2); grid_layout.addWidget(self.f_xingbie, 0, 3)
-        grid_layout.addWidget(l_csny, 0, 4); grid_layout.addWidget(self.f_csny, 0, 5)
-
-        l_minzu, self.f_minzu = self._create_grid_field_helper("民族")
+        self.f_csny.setPlaceholderText("如：1990.05")
+        l_nianling, self.f_nianling = self._create_grid_field_helper("年龄")
+        self.f_nianling.setReadOnly(True)
+        self.f_nianling.setStyleSheet("background-color: #F8F8F8;")
+        
+        grid_layout.addWidget(l_xingming, 0, 0)
+        grid_layout.addWidget(self.f_xingming, 0, 1)
+        grid_layout.addWidget(l_xingbie, 0, 2)
+        grid_layout.addWidget(self.f_xingbie, 0, 3)
+        grid_layout.addWidget(l_csny, 0, 4)
+        grid_layout.addWidget(self.f_csny, 0, 5)
+        grid_layout.addWidget(l_nianling, 1, 0)
+        grid_layout.addWidget(self.f_nianling, 1, 1)
+        
+        minzu_list = ["", "汉族", "蒙古族", "回族", "藏族", "维吾尔族", "苗族", "彝族", 
+                     "壮族", "布依族", "朝鲜族", "满族", "侗族", "瑶族", "白族", 
+                     "土家族", "哈尼族", "哈萨克族", "傣族", "黎族", "傈僳族", "佤族", 
+                     "畲族", "高山族", "拉祜族", "水族", "东乡族", "纳西族", "景颇族", 
+                     "柯尔克孜族", "土族", "达斡尔族", "仫佬族", "羌族", "布朗族", 
+                     "撒拉族", "毛南族", "仡佬族", "锡伯族", "阿昌族", "普米族", 
+                     "塔吉克族", "怒族", "乌孜别克族", "俄罗斯族", "鄂温克族", 
+                     "德昂族", "保安族", "裕固族", "京族", "塔塔尔族", "独龙族", 
+                     "鄂伦春族", "赫哲族", "门巴族", "珞巴族", "基诺族"]
+        l_minzu, self.f_minzu = self._create_grid_combo_helper("民族", minzu_list)
         l_jiguan, self.f_jiguan = self._create_grid_field_helper("籍贯")
+        self.f_jiguan.setPlaceholderText("如：北京市东城区")
         l_csd, self.f_csd = self._create_grid_field_helper("出生地")
-        grid_layout.addWidget(l_minzu, 1, 0); grid_layout.addWidget(self.f_minzu, 1, 1)
-        grid_layout.addWidget(l_jiguan, 1, 2); grid_layout.addWidget(self.f_jiguan, 1, 3)
-        grid_layout.addWidget(l_csd, 1, 4); grid_layout.addWidget(self.f_csd, 1, 5)
-
+        self.f_csd.setPlaceholderText("如：北京市东城区")
+        grid_layout.addWidget(l_minzu, 1, 2)
+        grid_layout.addWidget(self.f_minzu, 1, 3)
+        grid_layout.addWidget(l_jiguan, 1, 4)
+        grid_layout.addWidget(self.f_jiguan, 1, 5)
+        grid_layout.addWidget(l_csd, 2, 0)
+        grid_layout.addWidget(self.f_csd, 2, 1)
+        
         l_rdsj, self.f_rdsj = self._create_grid_field_helper("入党时间")
-        l_cjgzsj, self.f_cjgzsj = self._create_grid_field_helper("参加工作")
-        l_jkzk, self.f_jkzk = self._create_grid_field_helper("健康状况")
-        grid_layout.addWidget(l_rdsj, 2, 0); grid_layout.addWidget(self.f_rdsj, 2, 1)
-        grid_layout.addWidget(l_cjgzsj, 2, 2); grid_layout.addWidget(self.f_cjgzsj, 2, 3)
-        grid_layout.addWidget(l_jkzk, 2, 4); grid_layout.addWidget(self.f_jkzk, 2, 5)
-
+        self.f_rdsj.setPlaceholderText("如：2010.07")
+        l_cjgzsj, self.f_cjgzsj = self._create_grid_field_helper("参加工作时间")
+        self.f_cjgzsj.setPlaceholderText("如：2012.08")
+        jiankang_list = ["", "健康", "良好", "一般", "较弱", "残疾"]
+        l_jkzk, self.f_jkzk = self._create_grid_combo_helper("健康状况", jiankang_list)
+        grid_layout.addWidget(l_rdsj, 2, 2)
+        grid_layout.addWidget(self.f_rdsj, 2, 3)
+        grid_layout.addWidget(l_cjgzsj, 2, 4)
+        grid_layout.addWidget(self.f_cjgzsj, 2, 5)
+        grid_layout.addWidget(l_jkzk, 3, 0)
+        grid_layout.addWidget(self.f_jkzk, 3, 1)
+        
         l_zyjszw, self.f_zyjszw = self._create_grid_field_helper("专业技术职务")
         l_sxzy, self.f_sxzy = self._create_grid_field_helper("熟悉专业专长")
-        grid_layout.addWidget(l_zyjszw, 3, 0); grid_layout.addWidget(self.f_zyjszw, 3, 1)
-        grid_layout.addWidget(l_sxzy, 3, 2); grid_layout.addWidget(self.f_sxzy, 3, 3, 1, 3)
-
-        grid_layout.setColumnStretch(1, 1); grid_layout.setColumnStretch(3, 1)
-        grid_layout.setColumnStretch(5, 1); grid_layout.setColumnStretch(0, 0)
-        grid_layout.setColumnStretch(2, 0); grid_layout.setColumnStretch(4, 0)
-
-        top_h_layout.addWidget(grid_widget, 4)
+        grid_layout.addWidget(l_zyjszw, 3, 2)
+        grid_layout.addWidget(self.f_zyjszw, 3, 3)
+        grid_layout.addWidget(l_sxzy, 3, 4)
+        grid_layout.addWidget(self.f_sxzy, 3, 5, 1, 2)
         
-        photo_container = QWidget()
-        photo_layout = QVBoxLayout(photo_container)
+        grid_layout.setColumnStretch(1, 1)
+        grid_layout.setColumnStretch(3, 1)
+        grid_layout.setColumnStretch(5, 1)
+        
+        top_hbox.addWidget(grid_widget, 4)
+        
+        photo_widget = QWidget()
+        photo_layout = QVBoxLayout(photo_widget)
         photo_layout.setContentsMargins(0, 0, 0, 0)
+        photo_layout.setSpacing(8)
+        photo_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        
         photo_label = QLabel("照片")
-        photo_label.setFixedSize(130, 173)
+        photo_label.setFixedSize(140, 185)
         photo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        photo_label.setStyleSheet("border: 1px dashed #AAAAAA; background-color: #F0F0F0;")
+        photo_label.setStyleSheet("border: 2px dashed #C0C0C0; background-color: #F8F8F8; border-radius: 4px;")
         self.f_zhaopian = photo_label
         photo_layout.addWidget(photo_label)
         
         btn_load_photo = QPushButton("选择照片")
-        btn_load_photo.setMaximumWidth(130)
         btn_load_photo.clicked.connect(self._load_photo)
         photo_layout.addWidget(btn_load_photo)
         
-        top_h_layout.addWidget(photo_container, 0, Qt.AlignmentFlag.AlignTop)
-        group_layout.addLayout(top_h_layout)
+        top_hbox.addWidget(photo_widget)
+        group_layout.addLayout(top_hbox)
         self.main_layout.addWidget(group)
 
     def _create_education_group(self):
         group = QGroupBox("学历学位")
         layout = QGridLayout(group)
-        layout.setHorizontalSpacing(15); layout.setVerticalSpacing(6)
-
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(8)
+        
         def create_edu_label(text):
             label = QLabel(text + ":")
             label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             return label
-        def create_two_line_field_widget():
-            widget = QWidget(); v_layout = QVBoxLayout(widget)
-            v_layout.setContentsMargins(0,0,0,0); v_layout.setSpacing(2)
-            line1 = self._create_field(); line2 = self._create_field()
-            v_layout.addWidget(line1); v_layout.addWidget(line2)
-            return widget, line1, line2
-
+        
+        def create_two_line_widget():
+            w = QWidget()
+            vl = QVBoxLayout(w)
+            vl.setContentsMargins(0, 0, 0, 0)
+            vl.setSpacing(4)
+            line1 = self._create_field()
+            line2 = self._create_field()
+            vl.addWidget(line1)
+            vl.addWidget(line2)
+            return w, line1, line2
+        
         qrz_label = create_edu_label("全日制教育")
-        qrz_field_widget, self.f_qrz_xl, self.f_qrz_xw = create_two_line_field_widget()
+        qrz_widget, self.f_qrz_xl, self.f_qrz_xw = create_two_line_widget()
         qrz_byyx_label = create_edu_label("毕业院校系")
-        qrz_byyx_widget, self.f_qrz_byyx_xl, self.f_qrz_byyx_xw = create_two_line_field_widget()
-        layout.addWidget(qrz_label, 0,0,2,1); layout.addWidget(qrz_field_widget,0,1,2,1)
-        layout.addWidget(qrz_byyx_label,0,2,2,1); layout.addWidget(qrz_byyx_widget,0,3,2,1)
-
+        qrz_byyx_widget, self.f_qrz_byyx_xl, self.f_qrz_byyx_xw = create_two_line_widget()
+        
+        layout.addWidget(qrz_label, 0, 0, 2, 1)
+        layout.addWidget(qrz_widget, 0, 1, 2, 1)
+        layout.addWidget(qrz_byyx_label, 0, 2, 2, 1)
+        layout.addWidget(qrz_byyx_widget, 0, 3, 2, 1)
+        
         zz_label = create_edu_label("在职教育")
-        zz_field_widget, self.f_zz_xl, self.f_zz_xw = create_two_line_field_widget()
+        zz_widget, self.f_zz_xl, self.f_zz_xw = create_two_line_widget()
         zz_byyx_label = create_edu_label("毕业院校系")
-        zz_byyx_widget, self.f_zz_byyx_xl, self.f_zz_byyx_xw = create_two_line_field_widget()
-        layout.addWidget(zz_label,2,0,2,1); layout.addWidget(zz_field_widget,2,1,2,1)
-        layout.addWidget(zz_byyx_label,2,2,2,1); layout.addWidget(zz_byyx_widget,2,3,2,1)
-        layout.setColumnStretch(1,1); layout.setColumnStretch(3,3)
+        zz_byyx_widget, self.f_zz_byyx_xl, self.f_zz_byyx_xw = create_two_line_widget()
+        
+        layout.addWidget(zz_label, 2, 0, 2, 1)
+        layout.addWidget(zz_widget, 2, 1, 2, 1)
+        layout.addWidget(zz_byyx_label, 2, 2, 2, 1)
+        layout.addWidget(zz_byyx_widget, 2, 3, 2, 1)
+        
+        layout.setColumnStretch(1, 1)
+        layout.setColumnStretch(3, 3)
+        
         self.main_layout.addWidget(group)
 
     def _create_zhiwu_group(self):
         group = QGroupBox("职务信息")
         layout = QFormLayout(group)
-        layout.setHorizontalSpacing(20); layout.setVerticalSpacing(10)
+        layout.setHorizontalSpacing(15)
+        layout.setVerticalSpacing(10)
         layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
-        self.f_xrzw = self._create_field(); self.f_nrzw = self._create_field()
+        
+        self.f_xrzw = self._create_field()
+        self.f_nrzw = self._create_field()
         self.f_nmzw = self._create_field()
-        layout.addRow("现任职务:", self.f_xrzw); layout.addRow("拟任职务:", self.f_nrzw)
+        
+        layout.addRow("现任职务:", self.f_xrzw)
+        layout.addRow("拟任职务:", self.f_nrzw)
         layout.addRow("拟免职务:", self.f_nmzw)
         
         self.f_jiangcheng = QTextEdit()
-        self.f_jiangcheng.setMaximumHeight(60)
+        self.f_jiangcheng.setMaximumHeight(80)
         self.f_jiangcheng.textChanged.connect(self._on_data_changed)
         layout.addRow("奖惩情况:", self.f_jiangcheng)
         
@@ -378,33 +670,50 @@ class GanbuDetailView(QScrollArea):
         layout.addRow("年度考核结果:", self.f_ndkhjg)
         
         self.f_rmly = QTextEdit()
-        self.f_rmly.setMaximumHeight(60)
+        self.f_rmly.setMaximumHeight(80)
         self.f_rmly.textChanged.connect(self._on_data_changed)
         layout.addRow("任免理由:", self.f_rmly)
         
         self.main_layout.addWidget(group)
 
     def _create_jianli_group(self):
-        group = QGroupBox("简    历")
+        group = QGroupBox("简历")
         layout = QVBoxLayout(group)
         
         btn_layout = QHBoxLayout()
-        btn_add = QPushButton("添加条目")
+        btn_add = QPushButton("➕ 添加")
         btn_add.clicked.connect(self._add_jianli_item)
-        btn_edit = QPushButton("编辑选中")
+        btn_edit = QPushButton("✏️ 编辑")
         btn_edit.clicked.connect(self._edit_jianli_item)
-        btn_del = QPushButton("删除选中")
+        btn_up = QPushButton("⬆️ 上移")
+        btn_up.clicked.connect(self._move_jianli_up)
+        btn_down = QPushButton("⬇️ 下移")
+        btn_down.clicked.connect(self._move_jianli_down)
+        btn_del = QPushButton("🗑️ 删除")
         btn_del.clicked.connect(self._del_jianli_item)
+        
         btn_layout.addWidget(btn_add)
         btn_layout.addWidget(btn_edit)
+        btn_layout.addWidget(btn_up)
+        btn_layout.addWidget(btn_down)
         btn_layout.addWidget(btn_del)
         btn_layout.addStretch()
         layout.addLayout(btn_layout)
         
-        self.f_jianli = QTextEdit()
-        self.f_jianli.setMinimumHeight(200)
-        self.f_jianli.textChanged.connect(self._on_data_changed)
+        self.f_jianli = QTableWidget()
+        self.f_jianli.setColumnCount(3)
+        self.f_jianli.setHorizontalHeaderLabels(["开始年月", "结束年月", "经历"])
+        self.f_jianli.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.f_jianli.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.f_jianli.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.f_jianli.setAlternatingRowColors(True)
+        self.f_jianli.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.f_jianli.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.f_jianli.setMaximumHeight(200)
+        self.f_jianli.doubleClicked.connect(self._edit_jianli_item)
+        self.f_jianli.setToolTip("双击条目可以编辑")
         layout.addWidget(self.f_jianli)
+        
         self.main_layout.addWidget(group)
 
     def _create_jiating_group(self):
@@ -412,12 +721,13 @@ class GanbuDetailView(QScrollArea):
         layout = QVBoxLayout(group)
         
         btn_layout = QHBoxLayout()
-        btn_add = QPushButton("添加成员")
+        btn_add = QPushButton("➕ 添加成员")
         btn_add.clicked.connect(self._add_jiating_item)
-        btn_edit = QPushButton("编辑选中")
+        btn_edit = QPushButton("✏️ 编辑")
         btn_edit.clicked.connect(self._edit_jiating_item)
-        btn_del = QPushButton("删除选中")
+        btn_del = QPushButton("🗑️ 删除")
         btn_del.clicked.connect(self._del_jiating_item)
+        
         btn_layout.addWidget(btn_add)
         btn_layout.addWidget(btn_edit)
         btn_layout.addWidget(btn_del)
@@ -426,31 +736,36 @@ class GanbuDetailView(QScrollArea):
         
         self.f_jiating = QTableWidget()
         self.f_jiating.setColumnCount(5)
-        self.f_jiating.setHorizontalHeaderLabels(["称谓","姓名","年龄","政治面貌","工作单位及职务"])
+        self.f_jiating.setHorizontalHeaderLabels(["称谓", "姓名", "出生年月", "政治面貌", "工作单位及职务"])
         self.f_jiating.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.f_jiating.horizontalHeader().setStretchLastSection(True)
-        self.f_jiating.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.f_jiating.setAlternatingRowColors(True)
-        self.f_jiating.setMinimumHeight(150)
-        self.f_jiating.cellDoubleClicked.connect(self._edit_jiating_item)
+        self.f_jiating.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.f_jiating.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.f_jiating.setMaximumHeight(150)
+        self.f_jiating.doubleClicked.connect(self._edit_jiating_item)
+        self.f_jiating.setToolTip("双击条目可以编辑")
         layout.addWidget(self.f_jiating)
+        
         self.main_layout.addWidget(group)
 
     def _create_submission_info_group(self):
         group = QGroupBox("呈报单位及填报信息")
         layout = QGridLayout(group)
         layout.setHorizontalSpacing(15)
-        layout.setVerticalSpacing(12)
-
+        layout.setVerticalSpacing(10)
+        
         l_chengbaodanwei, self.f_chengbaodanwei = self._create_grid_field_helper("呈报单位")
         layout.addWidget(l_chengbaodanwei, 0, 0)
         layout.addWidget(self.f_chengbaodanwei, 0, 1, 1, 7)
-
+        
         l_shenfenzheng, self.f_shenfenzheng = self._create_grid_field_helper("身份证号")
+        self.f_shenfenzheng.setPlaceholderText("输入15或18位身份证号")
         l_jisuanageshijian, self.f_jisuanageshijian = self._create_grid_field_helper("年龄计算至")
+        self.f_jisuanageshijian.setPlaceholderText("如：2024.06")
         l_tianbiaoshijian, self.f_tianbiaoshijian = self._create_grid_field_helper("填表时间")
+        self.f_tianbiaoshijian.setPlaceholderText("如：2024.06")
         l_tianbiaoren, self.f_tianbiaoren = self._create_grid_field_helper("填表人")
-
+        
         layout.addWidget(l_shenfenzheng, 1, 0)
         layout.addWidget(self.f_shenfenzheng, 1, 1)
         layout.addWidget(l_jisuanageshijian, 1, 2)
@@ -459,16 +774,12 @@ class GanbuDetailView(QScrollArea):
         layout.addWidget(self.f_tianbiaoshijian, 1, 5)
         layout.addWidget(l_tianbiaoren, 1, 6)
         layout.addWidget(self.f_tianbiaoren, 1, 7)
-
+        
         layout.setColumnStretch(1, 3)
         layout.setColumnStretch(3, 1)
         layout.setColumnStretch(5, 1)
         layout.setColumnStretch(7, 1)
-        layout.setColumnStretch(0, 0)
-        layout.setColumnStretch(2, 0)
-        layout.setColumnStretch(4, 0)
-        layout.setColumnStretch(6, 0)
-
+        
         self.main_layout.addWidget(group)
 
     def _on_data_changed(self):
@@ -478,7 +789,7 @@ class GanbuDetailView(QScrollArea):
 
     def _load_photo(self):
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择照片", "", "图片文件 (*.png *.jpg *.jpeg *.bmp)"
+            self, "选择照片", "", "图片文件 (*.png *.jpg *.jpeg *.bmp *.gif)"
         )
         if file_path:
             try:
@@ -490,8 +801,8 @@ class GanbuDetailView(QScrollArea):
                 pixmap = QPixmap()
                 pixmap.loadFromData(image_data)
                 self.f_zhaopian.setPixmap(pixmap.scaled(
-                    self.f_zhaopian.size(), 
-                    Qt.AspectRatioMode.KeepAspectRatio, 
+                    self.f_zhaopian.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation
                 ))
                 self.data_changed.emit()
@@ -502,30 +813,68 @@ class GanbuDetailView(QScrollArea):
         dialog = JianLiEditDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             jl = dialog.get_jianli()
-            current_text = self.f_jianli.toPlainText()
-            new_line = f"{jl.KaiShiNianYue}--{jl.JieSuNianYue}  {jl.JingLi}"
-            if current_text:
-                self.f_jianli.setPlainText(current_text + "\n" + new_line)
-            else:
-                self.f_jianli.setPlainText(new_line)
+            if self._current_ganbu:
+                self._current_ganbu.JianLi.append(jl)
+                self._refresh_jianli_table()
+                self.data_changed.emit()
 
     def _edit_jianli_item(self):
-        QMessageBox.information(self, "提示", "请直接在文本框中编辑简历内容，或删除后重新添加。")
+        row = self.f_jianli.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "提示", "请先选择要编辑的简历条目")
+            return
+        if self._current_ganbu and row < len(self._current_ganbu.JianLi):
+            jl = self._current_ganbu.JianLi[row]
+            dialog = JianLiEditDialog(self, jl)
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                new_jl = dialog.get_jianli()
+                self._current_ganbu.JianLi[row] = new_jl
+                self._refresh_jianli_table()
+                self.data_changed.emit()
+
+    def _move_jianli_up(self):
+        row = self.f_jianli.currentRow()
+        if row <= 0:
+            return
+        if self._current_ganbu:
+            self._current_ganbu.JianLi[row], self._current_ganbu.JianLi[row-1] = \
+                self._current_ganbu.JianLi[row-1], self._current_ganbu.JianLi[row]
+            self._refresh_jianli_table()
+            self.f_jianli.selectRow(row-1)
+            self.data_changed.emit()
+
+    def _move_jianli_down(self):
+        row = self.f_jianli.currentRow()
+        if row < 0 or row >= len(self._current_ganbu.JianLi) - 1:
+            return
+        if self._current_ganbu:
+            self._current_ganbu.JianLi[row], self._current_ganbu.JianLi[row+1] = \
+                self._current_ganbu.JianLi[row+1], self._current_ganbu.JianLi[row]
+            self._refresh_jianli_table()
+            self.f_jianli.selectRow(row+1)
+            self.data_changed.emit()
 
     def _del_jianli_item(self):
-        self.f_jianli.clear()
+        row = self.f_jianli.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "提示", "请先选择要删除的简历条目")
+            return
+        if self._current_ganbu and row < len(self._current_ganbu.JianLi):
+            reply = QMessageBox.question(
+                self, "确认", "确定要删除该简历条目吗?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                del self._current_ganbu.JianLi[row]
+                self._refresh_jianli_table()
+                self.data_changed.emit()
 
     def _add_jiating_item(self):
-        dialog = JiaTingEditDialog(self)
+        calc_date = self._current_ganbu.JiSuanNianLingShiJian if self._current_ganbu else ""
+        dialog = JiaTingEditDialog(self, calc_date=calc_date)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             jtcy = dialog.get_jtcy()
             if self._current_ganbu:
-                if jtcy.ChuShengRiQi and len(jtcy.ChuShengRiQi) >= 6:
-                    jtcy.NianLing = calculate_age(
-                        jtcy.ChuShengRiQi,
-                        self._current_ganbu.JiSuanNianLingShiJian,
-                        self._current_ganbu.TianBiaoShiJian
-                    )
                 self._current_ganbu.JiaTingChengYuan.append(jtcy)
                 self._refresh_jiating_table()
                 self.data_changed.emit()
@@ -533,35 +882,26 @@ class GanbuDetailView(QScrollArea):
     def _edit_jiating_item(self):
         row = self.f_jiating.currentRow()
         if row < 0:
-            QMessageBox.warning(self, "警告", "请先选择要编辑的成员。")
+            QMessageBox.information(self, "提示", "请先选择要编辑的家庭成员")
             return
         if self._current_ganbu and row < len(self._current_ganbu.JiaTingChengYuan):
             jtcy = self._current_ganbu.JiaTingChengYuan[row]
-            dialog = JiaTingEditDialog(self, jtcy)
+            calc_date = self._current_ganbu.JiSuanNianLingShiJian if self._current_ganbu else ""
+            dialog = JiaTingEditDialog(self, jtcy, calc_date=calc_date)
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 new_jtcy = dialog.get_jtcy()
-                jtcy.ChengWei = new_jtcy.ChengWei
-                jtcy.XingMing = new_jtcy.XingMing
-                jtcy.ChuShengRiQi = new_jtcy.ChuShengRiQi
-                jtcy.ZhengZhiMianMao = new_jtcy.ZhengZhiMianMao
-                jtcy.GongZuoDanWeiJiZhiWu = new_jtcy.GongZuoDanWeiJiZhiWu
-                if jtcy.ChuShengRiQi and len(jtcy.ChuShengRiQi) >= 6:
-                    jtcy.NianLing = calculate_age(
-                        jtcy.ChuShengRiQi,
-                        self._current_ganbu.JiSuanNianLingShiJian,
-                        self._current_ganbu.TianBiaoShiJian
-                    )
+                self._current_ganbu.JiaTingChengYuan[row] = new_jtcy
                 self._refresh_jiating_table()
                 self.data_changed.emit()
 
     def _del_jiating_item(self):
         row = self.f_jiating.currentRow()
         if row < 0:
-            QMessageBox.warning(self, "警告", "请先选择要删除的成员。")
+            QMessageBox.information(self, "提示", "请先选择要删除的家庭成员")
             return
         if self._current_ganbu and row < len(self._current_ganbu.JiaTingChengYuan):
             reply = QMessageBox.question(
-                self, "确认", f"确定要删除 {self._current_ganbu.JiaTingChengYuan[row].XingMing} 吗?",
+                self, "确认", f"确定要删除 {self._current_ganbu.JiaTingChengYuan[row].XingMing or '该成员'} 吗?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
             if reply == QMessageBox.StandardButton.Yes:
@@ -569,30 +909,40 @@ class GanbuDetailView(QScrollArea):
                 self._refresh_jiating_table()
                 self.data_changed.emit()
 
+    def _refresh_jianli_table(self):
+        if not self._current_ganbu:
+            return
+        self.f_jianli.setRowCount(len(self._current_ganbu.JianLi))
+        for row, jl in enumerate(self._current_ganbu.JianLi):
+            self.f_jianli.setItem(row, 0, QTableWidgetItem(jl.KaiShiNianYue or ""))
+            self.f_jianli.setItem(row, 1, QTableWidgetItem(jl.JieSuNianYue or ""))
+            self.f_jianli.setItem(row, 2, QTableWidgetItem(jl.JingLi or ""))
+
     def _refresh_jiating_table(self):
         if not self._current_ganbu:
             return
         self.f_jiating.setRowCount(len(self._current_ganbu.JiaTingChengYuan))
         for row, jtcy in enumerate(self._current_ganbu.JiaTingChengYuan):
-            self.f_jiating.setItem(row, 0, QTableWidgetItem(jtcy.ChengWei))
-            self.f_jiating.setItem(row, 1, QTableWidgetItem(jtcy.XingMing))
-            self.f_jiating.setItem(row, 2, QTableWidgetItem(str(jtcy.NianLing or '')))
-            self.f_jiating.setItem(row, 3, QTableWidgetItem(jtcy.ZhengZhiMianMao))
-            self.f_jiating.setItem(row, 4, QTableWidgetItem(jtcy.GongZuoDanWeiJiZhiWu))
+            self.f_jiating.setItem(row, 0, QTableWidgetItem(jtcy.ChengWei or ""))
+            self.f_jiating.setItem(row, 1, QTableWidgetItem(jtcy.XingMing or ""))
+            self.f_jiating.setItem(row, 2, QTableWidgetItem(jtcy.ChuShengRiQi or ""))
+            self.f_jiating.setItem(row, 3, QTableWidgetItem(jtcy.ZhengZhiMianMao or ""))
+            self.f_jiating.setItem(row, 4, QTableWidgetItem(jtcy.GongZuoDanWeiJiZhiWu or ""))
 
     def _sync_ui_to_ganbu(self):
         if not self._current_ganbu:
             return
         g = self._current_ganbu
+        
         g.XingMing = self.f_xingming.text()
-        g.XingBie = self.f_xingbie.text()
+        g.XingBie = self.f_xingbie.currentText()
         g.ChuShengNianYue = self.f_csny.text()
-        g.MinZu = self.f_minzu.text()
+        g.MinZu = self.f_minzu.currentText()
         g.JiGuan = self.f_jiguan.text()
         g.ChuShengDi = self.f_csd.text()
         g.RuDangShiJian = self.f_rdsj.text()
         g.CanJiaGongZuoShiJian = self.f_cjgzsj.text()
-        g.JianKangZhuangKuang = self.f_jkzk.text()
+        g.JianKangZhuangKuang = self.f_jkzk.currentText()
         g.ZhuanYeJiShuZhiWu = self.f_zyjszw.text()
         g.ShuXiZhuanYeYouHeZhuanChang = self.f_sxzy.text()
         
@@ -618,12 +968,12 @@ class GanbuDetailView(QScrollArea):
         g.TianBiaoShiJian = self.f_tianbiaoshijian.text()
         g.TianBiaoRen = self.f_tianbiaoren.text()
         
-        if g.ShenFenZheng and len(g.ShenFenZheng) >= 15:
-            if not g.ChuShengNianYue:
-                g.ChuShengNianYue = get_date_from_id(g.ShenFenZheng)
+        if g.ShenFenZheng and len(g.ShenFenZheng) >= 15 and not g.ChuShengNianYue:
+            g.ChuShengNianYue = get_date_from_id(g.ShenFenZheng)
         
         if g.ChuShengNianYue:
             g.NianLing = calculate_age(g.ChuShengNianYue, g.JiSuanNianLingShiJian, g.TianBiaoShiJian)
+            self.f_nianling.setText(str(g.NianLing) if g.NianLing else "")
 
     def display_ganbu(self, ganbu: GanBu):
         self._current_ganbu = ganbu
@@ -631,54 +981,59 @@ class GanbuDetailView(QScrollArea):
             self.clear_view()
             return
         
-        self.f_xingming.blockSignals(True)
-        self.f_xingbie.blockSignals(True)
-        self.f_csny.blockSignals(True)
+        line_fields = [
+            self.f_xingming, self.f_csny, self.f_jiguan, self.f_csd,
+            self.f_rdsj, self.f_cjgzsj, self.f_zyjszw, self.f_sxzy,
+            self.f_qrz_xl, self.f_qrz_xw, self.f_qrz_byyx_xl, self.f_qrz_byyx_xw,
+            self.f_zz_xl, self.f_zz_xw, self.f_zz_byyx_xl, self.f_zz_byyx_xw,
+            self.f_xrzw, self.f_nrzw, self.f_nmzw, self.f_ndkhjg,
+            self.f_chengbaodanwei, self.f_shenfenzheng, self.f_jisuanageshijian,
+            self.f_tianbiaoshijian, self.f_tianbiaoren
+        ]
+        combo_fields = [self.f_xingbie, self.f_minzu, self.f_jkzk]
         
-        self.f_xingming.setText(ganbu.XingMing)
-        self.f_xingbie.setText(ganbu.XingBie)
-        csny_text = f"{ganbu.ChuShengNianYue[0:6] if len(ganbu.ChuShengNianYue or '') >= 6 else ''}"
-        self.f_csny.setText(csny_text)
-        self.f_minzu.setText(ganbu.MinZu)
-        self.f_jiguan.setText(ganbu.JiGuan)
-        self.f_csd.setText(ganbu.ChuShengDi)
-        self.f_rdsj.setText(ganbu.RuDangShiJian)
-        self.f_cjgzsj.setText(ganbu.CanJiaGongZuoShiJian)
-        self.f_jkzk.setText(ganbu.JianKangZhuangKuang)
-        self.f_zyjszw.setText(ganbu.ZhuanYeJiShuZhiWu)
-        self.f_sxzy.setText(ganbu.ShuXiZhuanYeYouHeZhuanChang)
+        for field in line_fields + combo_fields:
+            field.blockSignals(True)
         
-        self.f_qrz_xl.setText(ganbu.QuanRiZhiJiaoYu_XueLi)
-        self.f_qrz_xw.setText(ganbu.QuanRiZhiJiaoYu_XueWei)
-        self.f_qrz_byyx_xl.setText(ganbu.QuanRiZhiJiaoYu_XueLi_BiYeYuanXiaoXi)
-        self.f_qrz_byyx_xw.setText(ganbu.QuanRiZhiJiaoYu_XueWei_BiYeYuanXiaoXi)
-        self.f_zz_xl.setText(ganbu.ZaiZhiJiaoYu_XueLi)
-        self.f_zz_xw.setText(ganbu.ZaiZhiJiaoYu_XueWei)
-        self.f_zz_byyx_xl.setText(ganbu.ZaiZhiJiaoYu_XueLi_BiYeYuanXiaoXi)
-        self.f_zz_byyx_xw.setText(ganbu.ZaiZhiJiaoYu_XueWei_BiYeYuanXiaoXi)
+        self.f_xingming.setText(ganbu.XingMing or "")
+        self._set_combo_text(self.f_xingbie, ganbu.XingBie or "")
+        self.f_csny.setText(ganbu.ChuShengNianYue or "")
+        self.f_nianling.setText(str(ganbu.NianLing) if ganbu.NianLing else "")
+        self._set_combo_text(self.f_minzu, ganbu.MinZu or "")
+        self.f_jiguan.setText(ganbu.JiGuan or "")
+        self.f_csd.setText(ganbu.ChuShengDi or "")
+        self.f_rdsj.setText(ganbu.RuDangShiJian or "")
+        self.f_cjgzsj.setText(ganbu.CanJiaGongZuoShiJian or "")
+        self._set_combo_text(self.f_jkzk, ganbu.JianKangZhuangKuang or "")
+        self.f_zyjszw.setText(ganbu.ZhuanYeJiShuZhiWu or "")
+        self.f_sxzy.setText(ganbu.ShuXiZhuanYeYouHeZhuanChang or "")
         
-        self.f_xrzw.setText(ganbu.XianRenZhiWu)
-        self.f_nrzw.setText(ganbu.NiRenZhiWu)
-        self.f_nmzw.setText(ganbu.NiMianZhiWu)
-        self.f_jiangcheng.setPlainText(ganbu.JiangChengQingKuang)
-        self.f_ndkhjg.setText(ganbu.NianDuKaoHeJieGuo)
-        self.f_rmly.setPlainText(ganbu.RenMianLiYou)
-
-        self.f_chengbaodanwei.setText(ganbu.ChengBaoDanWei)
-        self.f_shenfenzheng.setText(ganbu.ShenFenZheng)
-        self.f_jisuanageshijian.setText(ganbu.JiSuanNianLingShiJian)
-        self.f_tianbiaoshijian.setText(ganbu.TianBiaoShiJian)
-        self.f_tianbiaoren.setText(ganbu.TianBiaoRen)
+        self.f_qrz_xl.setText(ganbu.QuanRiZhiJiaoYu_XueLi or "")
+        self.f_qrz_xw.setText(ganbu.QuanRiZhiJiaoYu_XueWei or "")
+        self.f_qrz_byyx_xl.setText(ganbu.QuanRiZhiJiaoYu_XueLi_BiYeYuanXiaoXi or "")
+        self.f_qrz_byyx_xw.setText(ganbu.QuanRiZhiJiaoYu_XueWei_BiYeYuanXiaoXi or "")
+        self.f_zz_xl.setText(ganbu.ZaiZhiJiaoYu_XueLi or "")
+        self.f_zz_xw.setText(ganbu.ZaiZhiJiaoYu_XueWei or "")
+        self.f_zz_byyx_xl.setText(ganbu.ZaiZhiJiaoYu_XueLi_BiYeYuanXiaoXi or "")
+        self.f_zz_byyx_xw.setText(ganbu.ZaiZhiJiaoYu_XueWei_BiYeYuanXiaoXi or "")
         
-        self.f_xingming.blockSignals(False)
-        self.f_xingbie.blockSignals(False)
-        self.f_csny.blockSignals(False)
-
-        jianli_text = "\n".join([f"{jl.KaiShiNianYue}--{jl.JieSuNianYue}  {jl.JingLi}" for jl in ganbu.JianLi])
-        self.f_jianli.blockSignals(True)
-        self.f_jianli.setPlainText(jianli_text)
-        self.f_jianli.blockSignals(False)
+        self.f_xrzw.setText(ganbu.XianRenZhiWu or "")
+        self.f_nrzw.setText(ganbu.NiRenZhiWu or "")
+        self.f_nmzw.setText(ganbu.NiMianZhiWu or "")
+        self.f_jiangcheng.setPlainText(ganbu.JiangChengQingKuang or "")
+        self.f_ndkhjg.setText(ganbu.NianDuKaoHeJieGuo or "")
+        self.f_rmly.setPlainText(ganbu.RenMianLiYou or "")
         
+        self.f_chengbaodanwei.setText(ganbu.ChengBaoDanWei or "")
+        self.f_shenfenzheng.setText(ganbu.ShenFenZheng or "")
+        self.f_jisuanageshijian.setText(ganbu.JiSuanNianLingShiJian or "")
+        self.f_tianbiaoshijian.setText(ganbu.TianBiaoShiJian or "")
+        self.f_tianbiaoren.setText(ganbu.TianBiaoRen or "")
+        
+        for field in fields:
+            field.blockSignals(False)
+        
+        self._refresh_jianli_table()
         self._refresh_jiating_table()
         
         try:
@@ -687,182 +1042,320 @@ class GanbuDetailView(QScrollArea):
                 pixmap = QPixmap()
                 pixmap.loadFromData(image_data)
                 self.f_zhaopian.setPixmap(pixmap.scaled(
-                    self.f_zhaopian.size(), 
-                    Qt.AspectRatioMode.KeepAspectRatio, 
+                    self.f_zhaopian.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation
                 ))
             else:
-                self.f_zhaopian.setText("无照片")
+                self.f_zhaopian.setText("照片")
                 self.f_zhaopian.setPixmap(QPixmap())
         except Exception as e:
-            print(f"Error loading photo: {e}")
-            self.f_zhaopian.setText("照片加载失败")
+            self.f_zhaopian.setText("加载失败")
             self.f_zhaopian.setPixmap(QPixmap())
 
     def clear_view(self):
         self._current_ganbu = None
-        fields_to_clear_names = [
-            'f_xingming', 'f_xingbie', 'f_csny', 'f_minzu', 'f_jiguan', 'f_csd',
-            'f_rdsj', 'f_cjgzsj', 'f_jkzk', 'f_zyjszw', 'f_sxzy',
-            'f_qrz_xl', 'f_qrz_xw', 'f_qrz_byyx_xl', 'f_qrz_byyx_xw',
-            'f_zz_xl', 'f_zz_xw', 'f_zz_byyx_xl', 'f_zz_byyx_xw',
-            'f_xrzw', 'f_nrzw', 'f_nmzw', 'f_ndkhjg',
-            'f_chengbaodanwei', 'f_shenfenzheng', 'f_jisuanageshijian',
-            'f_tianbiaoshijian', 'f_tianbiaoren'
-        ]
-        for field_name_str in fields_to_clear_names:
-            if hasattr(self, field_name_str):
-                field = getattr(self, field_name_str)
-                if isinstance(field, QLineEdit):
-                    field.clear()
+        all_widgets = self.findChildren(QLineEdit) + self.findChildren(QTextEdit)
+        for w in all_widgets:
+            if isinstance(w, QLineEdit):
+                w.clear()
+            elif isinstance(w, QTextEdit):
+                w.clear()
         
-        if hasattr(self, 'f_jianli'):
-            self.f_jianli.clear()
-        if hasattr(self, 'f_jiangcheng'):
-            self.f_jiangcheng.clear()
-        if hasattr(self, 'f_rmly'):
-            self.f_rmly.clear()
-        if hasattr(self, 'f_jiating'):
-            self.f_jiating.setRowCount(0)
-        if hasattr(self, 'f_zhaopian'):
-            self.f_zhaopian.setText("照片")
-            self.f_zhaopian.setPixmap(QPixmap())
+        self.f_jianli.setRowCount(0)
+        self.f_jiating.setRowCount(0)
+        self.f_zhaopian.setText("照片")
+        self.f_zhaopian.setPixmap(QPixmap())
 
     def get_current_ganbu(self):
         if self._current_ganbu:
             self._sync_ui_to_ganbu()
-            
-            jianli_text = self.f_jianli.toPlainText()
-            lines = jianli_text.strip().split('\n')
-            self._current_ganbu.JianLi = []
-            for line in lines:
-                line = line.strip()
-                if not line:
-                    continue
-                import re
-                parts = re.split(r'\s{2,}|--|——', line, 1)
-                if len(parts) >= 1:
-                    jl = JianLi()
-                    time_part = parts[0].strip()
-                    time_split = re.split(r'-|—', time_part, 1)
-                    jl.KaiShiNianYue = time_split[0].strip().replace(" ", "")
-                    jl.JieSuNianYue = time_split[1].strip().replace(" ", "") if len(time_split) > 1 else ""
-                    jl.JingLi = parts[1].strip() if len(parts) > 1 else ""
-                    self._current_ganbu.JianLi.append(jl)
-        
         return self._current_ganbu
 
-class SimpleWorkerThread(QThread):
-    progress = Signal(int, str, str)
+
+class WorkerThread(QThread):
+    progress = Signal(int, str)
     finished = Signal(str)
-    def __init__(self, files_to_process, base_path, task_type, output_base_dir):
+    
+    def __init__(self, files, base_path, task_type, output_dir):
         super().__init__()
-        self.files_to_process = files_to_process
+        self.files = files
         self.base_path = base_path
         self.task_type = task_type
-        self.output_base_dir = output_base_dir
-
+        self.output_dir = output_dir
+    
     def run(self):
         template_path = "./resources/spbmb1.docx"
-        ganbu_list_for_excel = []
+        ganbu_list = []
         has_errors = False
+        
         try:
-            if self.task_type in ['convert', 'export']:
-                for index, lrmx_path in enumerate(self.files_to_process):
-                    self.progress.emit(index, "status", f"解析中 {os.path.basename(lrmx_path)}...")
-                    ganbu = parse_lrmx(lrmx_path)
-                    if ganbu:
-                        ganbu_list_for_excel.append(ganbu)
-                        if self.task_type == 'convert':
-                            self.progress.emit(index, "status", f"生成中 {os.path.basename(lrmx_path)}...")
-                            try:
-                                relative_path = os.path.relpath(os.path.dirname(lrmx_path), start=self.base_path)
-                            except ValueError:
-                                relative_path = ""
-                            if relative_path == ".":
-                                relative_path = ""
-                            file_name = os.path.basename(lrmx_path)
-                            output_file_name = file_name.rsplit('.', 1)[0] + "-任免审批表.docx"
-                            output_dir = os.path.join(self.output_base_dir, relative_path)
-                            os.makedirs(output_dir, exist_ok=True)
-                            output_path = os.path.join(output_dir, output_file_name)
+            for idx, file_path in enumerate(self.files):
+                self.progress.emit(idx, f"解析中: {os.path.basename(file_path)}")
+                ganbu = parse_lrmx(file_path)
+                if ganbu:
+                    ganbu_list.append(ganbu)
+                    if self.task_type == "word":
+                        try:
+                            rel_path = os.path.relpath(os.path.dirname(file_path), start=self.base_path) if self.base_path else ""
+                            if rel_path == ".":
+                                rel_path = ""
+                            output_filename = f"{os.path.splitext(os.path.basename(file_path))[0]}-任免审批表.docx"
+                            output_subdir = os.path.join(self.output_dir, rel_path)
+                            os.makedirs(output_subdir, exist_ok=True)
+                            output_path = os.path.join(output_subdir, output_filename)
                             create_word_doc_docx(ganbu, template_path, output_path)
-                            self.progress.emit(index, "status", f"已生成: {output_file_name}")
-                        else:
-                            self.progress.emit(index, "status", f"已解析: {os.path.basename(lrmx_path)}")
-                    else:
-                        self.progress.emit(index, "status", f"解析失败: {os.path.basename(lrmx_path)}")
-                        has_errors = True
-                    QThread.msleep(20)
-                if self.task_type == 'export' and ganbu_list_for_excel:
-                    self.progress.emit(len(self.files_to_process), "status", "导出 Excel...")
-                    output_path = os.path.join(self.output_base_dir, "JianLi_Export.xlsx")
-                    os.makedirs(os.path.dirname(output_path), exist_ok=True)
-                    create_excel_export(ganbu_list_for_excel, output_path)
-                    self.progress.emit(len(self.files_to_process), "status", f"已导出: {output_path}")
-            msg = "任务完成！" + (" (部分失败)" if has_errors else "")
-            self.finished.emit(msg)
+                            self.progress.emit(idx, f"已生成: {output_filename}")
+                        except Exception as e:
+                            has_errors = True
+                            self.progress.emit(idx, f"生成失败: {e}")
+                else:
+                    has_errors = True
+                
+                QThread.msleep(20)
+            
+            if self.task_type == "excel" and ganbu_list:
+                self.progress.emit(len(self.files), "导出 Excel 中...")
+                output_path = os.path.join(self.output_dir, "简历导出.xlsx")
+                create_excel_export(ganbu_list, output_path)
+                self.progress.emit(len(self.files), f"已导出: {output_path}")
+            
+            result_msg = "任务完成！" + (" (部分文件处理失败)" if has_errors else "")
+            self.finished.emit(result_msg)
         except Exception as e:
-            self.finished.emit(f"任务错误: {e}")
+            self.finished.emit(f"任务出错: {e}")
 
-class SequoiaMainWindow(QMainWindow):
+
+class OptimizedMainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("干部任免审批表编辑器")
-        self.setGeometry(100, 100, 1200, 800)
-        self.setStyleSheet(MACOS_STYLE_SHEET)
+        self.setGeometry(100, 100, 1300, 850)
+        self.setStyleSheet(OPTIMIZED_STYLE_SHEET)
+        
         self.lrmx_files = []
         self.ganbu_data_list = []
         self.current_index = -1
         self.base_folder_path = ""
-        self.worker_thread = None
+        self.worker = None
         self._has_unsaved_changes = False
-        self._current_file_path = ""
         
-        self.central_widget = QWidget()
-        self.setCentralWidget(self.central_widget)
-        self.main_layout = QHBoxLayout(self.central_widget)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.setSpacing(0)
-        
-        self._create_main_splitter()
-        self.statusBar().showMessage("准备就绪。")
+        self._create_menu_bar()
+        self._create_tool_bar()
+        self._create_main_ui()
+        self.statusBar().showMessage("就绪")
 
-    def _create_main_splitter(self):
-        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+    def _create_menu_bar(self):
+        menu_bar = self.menuBar()
         
-        sidebar_widget = QWidget()
-        sidebar_layout = QVBoxLayout(sidebar_widget)
-        sidebar_layout.setContentsMargins(0, 0, 0, 0)
+        file_menu = menu_bar.addMenu("文件(&F)")
         
-        self.sidebar = SidebarWidget()
-        self.sidebar.action_triggered.connect(self.handle_action)
-        sidebar_layout.addWidget(self.sidebar)
+        new_action = QAction("新建(&N)", self)
+        new_action.setShortcut(QKeySequence.StandardKey.New)
+        new_action.triggered.connect(self._new_file)
+        file_menu.addAction(new_action)
+        
+        open_folder_action = QAction("打开文件夹(&O)...", self)
+        open_folder_action.setShortcut("Ctrl+O")
+        open_folder_action.triggered.connect(self.open_folder)
+        file_menu.addAction(open_folder_action)
+        
+        file_menu.addSeparator()
+        
+        save_action = QAction("保存(&S)", self)
+        save_action.setShortcut(QKeySequence.StandardKey.Save)
+        save_action.triggered.connect(self._save_current)
+        file_menu.addAction(save_action)
+        
+        save_as_action = QAction("另存为(&A)...", self)
+        save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
+        save_as_action.triggered.connect(self._save_as)
+        file_menu.addAction(save_as_action)
+        
+        file_menu.addSeparator()
+        
+        export_word_action = QAction("导出当前 Word(&W)...", self)
+        export_word_action.setShortcut("Ctrl+E")
+        export_word_action.triggered.connect(self._export_current_word)
+        file_menu.addAction(export_word_action)
+        
+        preview_action = QAction("打印预览(&P)...", self)
+        preview_action.setShortcut("Ctrl+P")
+        preview_action.triggered.connect(self._print_preview)
+        file_menu.addAction(preview_action)
+        
+        file_menu.addSeparator()
+        
+        exit_action = QAction("退出(&X)", self)
+        exit_action.setShortcut("Alt+F4")
+        exit_action.triggered.connect(self.close)
+        file_menu.addAction(exit_action)
+        
+        edit_menu = menu_bar.addMenu("编辑(&E)")
+        
+        add_person_action = QAction("添加人员(&A)", self)
+        add_person_action.setShortcut("Ctrl+N")
+        add_person_action.triggered.connect(self._new_file)
+        edit_menu.addAction(add_person_action)
+        
+        edit_menu.addSeparator()
+        
+        add_jianli_action = QAction("添加简历条目(&J)", self)
+        add_jianli_action.setShortcut("Ctrl+J")
+        add_jianli_action.triggered.connect(lambda: self.detail_view._add_jianli_item())
+        edit_menu.addAction(add_jianli_action)
+        
+        add_family_action = QAction("添加家庭成员(&M)", self)
+        add_family_action.setShortcut("Ctrl+M")
+        add_family_action.triggered.connect(lambda: self.detail_view._add_jiating_item())
+        edit_menu.addAction(add_family_action)
+        
+        edit_menu.addSeparator()
+        
+        delete_current_action = QAction("删除当前人员(&D)", self)
+        delete_current_action.setShortcut("Delete")
+        delete_current_action.triggered.connect(self._delete_current)
+        edit_menu.addAction(delete_current_action)
+        
+        tools_menu = menu_bar.addMenu("工具(&T)")
+        
+        batch_modify_action = QAction("批量修改(&B)...", self)
+        batch_modify_action.setShortcut("Ctrl+B")
+        batch_modify_action.triggered.connect(self._batch_modify)
+        tools_menu.addAction(batch_modify_action)
+        
+        sort_action = QAction("人员排序(&S)...", self)
+        sort_action.setShortcut("Ctrl+Shift+S")
+        sort_action.triggered.connect(self._sort_items)
+        tools_menu.addAction(sort_action)
+        
+        tools_menu.addSeparator()
+        
+        batch_word_action = QAction("批量导出 Word(&W)...", self)
+        batch_word_action.setShortcut("Ctrl+Shift+E")
+        batch_word_action.triggered.connect(self.start_batch_word)
+        tools_menu.addAction(batch_word_action)
+        
+        export_excel_action = QAction("导出 Excel(&X)...", self)
+        export_excel_action.setShortcut("Ctrl+Shift+X")
+        export_excel_action.triggered.connect(self.export_excel)
+        tools_menu.addAction(export_excel_action)
+        
+        view_menu = menu_bar.addMenu("查看(&V)")
+        
+        prev_action = QAction("上一个(&P)", self)
+        prev_action.setShortcut("PageUp")
+        prev_action.triggered.connect(lambda: self.show_ganbu(self.current_index - 1))
+        view_menu.addAction(prev_action)
+        
+        next_action = QAction("下一个(&N)", self)
+        next_action.setShortcut("PageDown")
+        next_action.triggered.connect(lambda: self.show_ganbu(self.current_index + 1))
+        view_menu.addAction(next_action)
+        
+        goto_first_action = QAction("第一个(&F)", self)
+        goto_first_action.setShortcut("Home")
+        goto_first_action.triggered.connect(lambda: self.show_ganbu(0))
+        view_menu.addAction(goto_first_action)
+        
+        goto_last_action = QAction("最后一个(&L)", self)
+        goto_last_action.setShortcut("End")
+        goto_last_action.triggered.connect(lambda: self.show_ganbu(len(self.ganbu_data_list) - 1) if self.ganbu_data_list else None)
+        view_menu.addAction(goto_last_action)
+        
+        help_menu = menu_bar.addMenu("帮助(&H)")
+        
+        about_action = QAction("关于(&A)", self)
+        about_action.triggered.connect(self._show_about)
+        help_menu.addAction(about_action)
+
+    def _create_tool_bar(self):
+        toolbar = QToolBar("主工具栏")
+        toolbar.setMovable(False)
+        self.addToolBar(toolbar)
+        
+        new_action = QAction("新建", self)
+        new_action.triggered.connect(self._new_file)
+        toolbar.addAction(new_action)
+        
+        open_folder_action = QAction("打开文件夹", self)
+        open_folder_action.triggered.connect(self.open_folder)
+        toolbar.addAction(open_folder_action)
+        
+        save_action = QAction("保存", self)
+        save_action.triggered.connect(self._save_current)
+        toolbar.addAction(save_action)
+        
+        toolbar.addSeparator()
+        
+        prev_action = QAction("上一个", self)
+        prev_action.triggered.connect(lambda: self.show_ganbu(self.current_index - 1))
+        toolbar.addAction(prev_action)
+        
+        next_action = QAction("下一个", self)
+        next_action.triggered.connect(lambda: self.show_ganbu(self.current_index + 1))
+        toolbar.addAction(next_action)
+        
+        toolbar.addSeparator()
+        
+        export_word_action = QAction("导出 Word", self)
+        export_word_action.triggered.connect(self._export_current_word)
+        toolbar.addAction(export_word_action)
+        
+        preview_action = QAction("预览", self)
+        preview_action.triggered.connect(self._print_preview)
+        toolbar.addAction(preview_action)
+
+    def _create_main_ui(self):
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+        main_layout = QHBoxLayout(central_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+        
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        
+        left_widget = QWidget()
+        left_widget.setMaximumWidth(280)
+        left_layout = QVBoxLayout(left_widget)
+        left_layout.setContentsMargins(8, 8, 8, 8)
+        
+        list_label = QLabel("人员列表")
+        list_label.setStyleSheet("font-weight: 600; font-size: 14px; padding: 4px 0;")
+        left_layout.addWidget(list_label)
         
         self.file_list = QListWidget()
-        self.file_list.setMaximumWidth(200)
-        self.file_list.itemClicked.connect(self._on_file_list_item_clicked)
-        sidebar_layout.addWidget(self.file_list, 1)
+        self.file_list.itemClicked.connect(self._on_list_clicked)
+        left_layout.addWidget(self.file_list)
         
-        self.splitter.addWidget(sidebar_widget)
+        nav_layout = QHBoxLayout()
+        btn_prev = QPushButton("上一个")
+        btn_prev.clicked.connect(lambda: self.show_ganbu(self.current_index - 1))
+        btn_next = QPushButton("下一个")
+        btn_next.clicked.connect(lambda: self.show_ganbu(self.current_index + 1))
+        nav_layout.addWidget(btn_prev)
+        nav_layout.addWidget(btn_next)
+        left_layout.addLayout(nav_layout)
+        
+        splitter.addWidget(left_widget)
         
         self.detail_view = GanbuDetailView()
         self.detail_view.data_changed.connect(self._on_data_changed)
-        self.splitter.addWidget(self.detail_view)
+        splitter.addWidget(self.detail_view)
         
-        self.splitter.setSizes([200, 1000])
-        self.splitter.setStretchFactor(0, 0)
-        self.splitter.setStretchFactor(1, 1)
+        splitter.setSizes([260, 1040])
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
         
-        self.main_layout.addWidget(self.splitter)
+        main_layout.addWidget(splitter)
 
-    def _on_file_list_item_clicked(self, item):
+    def _on_list_clicked(self, item):
         index = self.file_list.row(item)
         if index != self.current_index:
             if self._has_unsaved_changes:
                 reply = QMessageBox.question(
                     self, "未保存的更改",
-                    "当前有未保存的更改，是否保存？",
+                    "当前有未保存的更改，是否保存?",
                     QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
                 )
                 if reply == QMessageBox.StandardButton.Save:
@@ -873,58 +1366,22 @@ class SequoiaMainWindow(QMainWindow):
 
     def _on_data_changed(self):
         self._has_unsaved_changes = True
-        self._update_window_title()
+        self._update_title()
 
-    def _update_window_title(self):
+    def _update_title(self):
         if self.current_index >= 0 and self.current_index < len(self.ganbu_data_list):
             ganbu = self.ganbu_data_list[self.current_index]
-            file_name = os.path.basename(self.lrmx_files[self.current_index]) if self.lrmx_files else "新建"
-            modified = " *" if self._has_unsaved_changes else ""
-            self.setWindowTitle(f"{ganbu.XingMing or '未命名'} - {file_name}{modified} ({self.current_index + 1}/{len(self.lrmx_files)})")
+            file_name = os.path.basename(self.lrmx_files[self.current_index]) if self.lrmx_files and self.lrmx_files[self.current_index] else "新建"
+            modified_mark = "*" if self._has_unsaved_changes else ""
+            self.setWindowTitle(f"{ganbu.XingMing or '未命名'} - {file_name}{modified_mark} ({self.current_index + 1}/{len(self.ganbu_data_list)}) - 干部任免审批表编辑器")
         else:
             self.setWindowTitle("干部任免审批表编辑器")
-
-    def handle_action(self, action_id):
-        if action_id == "new_file":
-            self._new_file()
-        elif action_id == "open_file":
-            self.open_folder()
-        elif action_id == "save_file":
-            self._save_current()
-        elif action_id == "save_as_file":
-            self._save_as()
-        elif action_id == "export_word":
-            self._export_current_word()
-        elif action_id == "print_preview":
-            self._print_preview()
-        elif action_id == "add_jianli":
-            self.detail_view._add_jianli_item()
-        elif action_id == "add_jiating":
-            self.detail_view._add_jiating_item()
-        elif action_id == "del_jianli":
-            self.detail_view._del_jianli_item()
-        elif action_id == "del_jiating":
-            self.detail_view._del_jiating_item()
-        elif action_id == "prev_item":
-            self.show_ganbu(self.current_index - 1)
-        elif action_id == "next_item":
-            self.show_ganbu(self.current_index + 1)
-        elif action_id == "batch_word":
-            self.start_conversion()
-        elif action_id == "export_excel":
-            self.export_resumes()
-        elif action_id == "batch_modify":
-            self._batch_modify()
-        elif action_id == "sort_items":
-            self._sort_items()
-        else:
-            QMessageBox.information(self, "提示", f"功能 '{action_id}' 尚未实现。")
 
     def _new_file(self):
         if self._has_unsaved_changes:
             reply = QMessageBox.question(
                 self, "未保存的更改",
-                "当前有未保存的更改，是否保存？",
+                "当前有未保存的更改，是否保存?",
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
             )
             if reply == QMessageBox.StandardButton.Save:
@@ -933,19 +1390,21 @@ class SequoiaMainWindow(QMainWindow):
                 return
         
         ganbu = create_empty_ganbu()
+        ganbu.TianBiaoShiJian = datetime.now().strftime("%Y.%m")
+        ganbu.JiSuanNianLingShiJian = datetime.now().strftime("%Y.%m")
         self.lrmx_files.append("")
         self.ganbu_data_list.append(ganbu)
         
-        self._refresh_file_list()
+        self._refresh_list()
         self.show_ganbu(len(self.ganbu_data_list) - 1)
         self._has_unsaved_changes = True
-        self._update_window_title()
+        self._update_title()
 
-    def _refresh_file_list(self):
+    def _refresh_list(self):
         self.file_list.clear()
         for i, ganbu in enumerate(self.ganbu_data_list):
-            name = ganbu.XingMing if ganbu and ganbu.XingMing else f"未命名 {i+1}"
-            item = QListWidgetItem(name)
+            name = ganbu.XingMing or f"未命名 {i+1}"
+            item = QListWidgetItem(f"{name} ({i+1})")
             if not self.lrmx_files[i]:
                 item.setForeground(Qt.GlobalColor.blue)
             self.file_list.addItem(item)
@@ -954,7 +1413,7 @@ class SequoiaMainWindow(QMainWindow):
 
     def _save_current(self):
         if self.current_index < 0 or self.current_index >= len(self.ganbu_data_list):
-            QMessageBox.warning(self, "警告", "没有可保存的内容。")
+            QMessageBox.information(self, "提示", "没有可保存的内容")
             return
         
         ganbu = self.detail_view.get_current_ganbu()
@@ -963,8 +1422,9 @@ class SequoiaMainWindow(QMainWindow):
         
         file_path = self.lrmx_files[self.current_index]
         if not file_path:
+            default_name = f"{ganbu.XingMing or '未命名'}.lrmx"
             file_path, _ = QFileDialog.getSaveFileName(
-                self, "保存文件", f"{ganbu.XingMing or '未命名'}.lrmx", "LRMX文件 (*.lrmx)"
+                self, "保存文件", default_name, "LRMX 文件 (*.lrmx)"
             )
             if not file_path:
                 return
@@ -972,23 +1432,24 @@ class SequoiaMainWindow(QMainWindow):
         
         if write_lrmx(ganbu, file_path):
             self._has_unsaved_changes = False
-            self._refresh_file_list()
-            self._update_window_title()
-            self.statusBar().showMessage(f"已保存: {file_path}")
+            self._refresh_list()
+            self._update_title()
+            self.statusBar().showMessage(f"已保存: {os.path.basename(file_path)}")
         else:
-            QMessageBox.critical(self, "错误", f"保存失败: {file_path}")
+            QMessageBox.critical(self, "错误", "保存失败")
 
     def _save_as(self):
         if self.current_index < 0 or self.current_index >= len(self.ganbu_data_list):
-            QMessageBox.warning(self, "警告", "没有可保存的内容。")
+            QMessageBox.information(self, "提示", "没有可保存的内容")
             return
         
         ganbu = self.detail_view.get_current_ganbu()
         if not ganbu:
             return
         
+        default_name = f"{ganbu.XingMing or '未命名'}.lrmx"
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "另存为", f"{ganbu.XingMing or '未命名'}.lrmx", "LRMX文件 (*.lrmx)"
+            self, "另存为", default_name, "LRMX 文件 (*.lrmx)"
         )
         if not file_path:
             return
@@ -996,37 +1457,38 @@ class SequoiaMainWindow(QMainWindow):
         if write_lrmx(ganbu, file_path):
             self.lrmx_files[self.current_index] = file_path
             self._has_unsaved_changes = False
-            self._refresh_file_list()
-            self._update_window_title()
-            self.statusBar().showMessage(f"已保存: {file_path}")
+            self._refresh_list()
+            self._update_title()
+            self.statusBar().showMessage(f"已保存: {os.path.basename(file_path)}")
         else:
-            QMessageBox.critical(self, "错误", f"保存失败: {file_path}")
+            QMessageBox.critical(self, "错误", "保存失败")
 
     def _export_current_word(self):
         if self.current_index < 0 or self.current_index >= len(self.ganbu_data_list):
-            QMessageBox.warning(self, "警告", "请先选择要导出的干部。")
+            QMessageBox.information(self, "提示", "请先选择要导出的干部")
             return
         
         ganbu = self.detail_view.get_current_ganbu()
         if not ganbu:
             return
         
+        default_name = f"{ganbu.XingMing or '未命名'}-任免审批表.docx"
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "导出Word", f"{ganbu.XingMing or '未命名'}-任免审批表.docx", "Word文档 (*.docx)"
+            self, "导出Word", default_name, "Word文档 (*.docx)"
         )
         if not file_path:
             return
         
         template_path = "./resources/spbmb1.docx"
         if create_word_doc_docx(ganbu, template_path, file_path):
-            self.statusBar().showMessage(f"已导出: {file_path}")
-            QMessageBox.information(self, "成功", f"Word文档已导出:\n{file_path}")
+            self.statusBar().showMessage(f"已导出: {os.path.basename(file_path)}")
+            QMessageBox.information(self, "成功", f"Word文档已导出:\\n{file_path}")
         else:
-            QMessageBox.critical(self, "错误", f"导出失败: {file_path}")
+            QMessageBox.critical(self, "错误", "导出失败")
 
     def _print_preview(self):
         if self.current_index < 0 or self.current_index >= len(self.ganbu_data_list):
-            QMessageBox.warning(self, "警告", "请先选择要预览的干部。")
+            QMessageBox.information(self, "提示", "请先选择要预览的干部")
             return
         
         ganbu = self.detail_view.get_current_ganbu()
@@ -1034,32 +1496,32 @@ class SequoiaMainWindow(QMainWindow):
             return
         
         temp_dir = tempfile.gettempdir()
-        temp_file = os.path.join(temp_dir, f"{ganbu.XingMing or 'preview'}_preview.docx")
-        
+        temp_file = os.path.join(temp_dir, f"{ganbu.XingMing or 'preview'}-preview.docx")
         template_path = "./resources/spbmb1.docx"
+        
         if create_word_doc_docx(ganbu, template_path, temp_file):
             QDesktopServices.openUrl(QUrl.fromLocalFile(temp_file))
-            self.statusBar().showMessage(f"已打开预览: {temp_file}")
+            self.statusBar().showMessage("已打开预览")
         else:
-            QMessageBox.critical(self, "错误", "生成预览失败。")
+            QMessageBox.critical(self, "错误", "生成预览失败")
 
     def _batch_modify(self):
         if not self.ganbu_data_list:
-            QMessageBox.warning(self, "警告", "请先打开包含干部信息的文件夹。")
+            QMessageBox.information(self, "提示", "请先打开包含人员的文件夹")
             return
         
         dialog = BatchModifyDialog(self, self.ganbu_data_list)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self._refresh_file_list()
+            self._refresh_list()
             if self.current_index >= 0:
                 self.show_ganbu(self.current_index)
             self._has_unsaved_changes = True
-            self._update_window_title()
-            QMessageBox.information(self, "完成", "批量修改已完成。")
+            self._update_title()
+            QMessageBox.information(self, "成功", "批量修改已完成")
 
     def _sort_items(self):
         if not self.ganbu_data_list:
-            QMessageBox.warning(self, "警告", "没有可排序的内容。")
+            QMessageBox.information(self, "提示", "没有可排序的内容")
             return
         
         sort_options = ["按姓名排序", "按年龄排序", "按参加工作时间排序"]
@@ -1079,7 +1541,7 @@ class SequoiaMainWindow(QMainWindow):
         self.lrmx_files = [x[0] for x in combined]
         self.ganbu_data_list = [x[1] for x in combined]
         
-        self._refresh_file_list()
+        self._refresh_list()
         if self.ganbu_data_list:
             self.show_ganbu(0)
 
@@ -1087,7 +1549,7 @@ class SequoiaMainWindow(QMainWindow):
         if self._has_unsaved_changes:
             reply = QMessageBox.question(
                 self, "未保存的更改",
-                "当前有未保存的更改，是否保存？",
+                "是否保存当前的更改?",
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
             )
             if reply == QMessageBox.StandardButton.Save:
@@ -1095,7 +1557,7 @@ class SequoiaMainWindow(QMainWindow):
             elif reply == QMessageBox.StandardButton.Cancel:
                 return
         
-        folder_path = QFileDialog.getExistingDirectory(self, "选择包含 .lrmx 文件的文件夹")
+        folder_path = QFileDialog.getExistingDirectory(self, "选择LRMX文件的目录")
         if folder_path:
             self.base_folder_path = folder_path
             self.statusBar().showMessage("扫描中...")
@@ -1103,21 +1565,18 @@ class SequoiaMainWindow(QMainWindow):
             self.lrmx_files = scan_directory(folder_path)
             self.ganbu_data_list = []
             if not self.lrmx_files:
-                QMessageBox.information(self, "提示", "未找到 .lrmx 文件。")
-                self.statusBar().showMessage("未找到 .lrmx 文件。")
+                QMessageBox.information(self, "提示", "该目录下没有找到LRMX文件")
+                self.statusBar().showMessage("未找到文件")
                 return
-            self.statusBar().showMessage(f"找到 {len(self.lrmx_files)} 个，解析中...")
-            QApplication.processEvents()
+            self.statusBar().showMessage("解析中...")
             for f_path in self.lrmx_files:
-                self.ganbu_data_list.append(parse_lrmx(f_path))
-            self._refresh_file_list()
-            first_valid_index = next((i for i, v in enumerate(self.ganbu_data_list) if v), -1)
-            if first_valid_index != -1:
-                self.show_ganbu(first_valid_index)
-            else:
-                self.statusBar().showMessage("所有文件解析失败。")
-                self.detail_view.clear_view()
-            self.statusBar().showMessage(f"已加载 {len(self.lrmx_files)} 个文件。")
+                ganbu = parse_lrmx(f_path)
+                self.ganbu_data_list.append(ganbu)
+            self._refresh_list()
+            first_valid_idx = next((i for i, g in enumerate(self.ganbu_data_list) if g), -1)
+            if first_valid_idx != -1:
+                self.show_ganbu(first_valid_idx)
+            self.statusBar().showMessage(f"已加载 {len(self.ganbu_data_list)} 个文件")
             self._has_unsaved_changes = False
 
     def show_ganbu(self, index):
@@ -1125,53 +1584,93 @@ class SequoiaMainWindow(QMainWindow):
             return
         self.current_index = index
         ganbu = self.ganbu_data_list[index]
-        file_name = os.path.basename(self.lrmx_files[index]) if self.lrmx_files and self.lrmx_files[index] else "新建"
         if ganbu:
             self.detail_view.display_ganbu(ganbu)
         else:
             self.detail_view.clear_view()
         self._has_unsaved_changes = False
-        self._update_window_title()
+        self._update_title()
         self.file_list.setCurrentRow(index)
 
-    def update_status(self, index, col_key, value):
-        self.statusBar().showMessage(f"进度: {value}")
-        QApplication.processEvents()
-
-    def task_finished(self, message):
-        QMessageBox.information(self, "完成", message)
-        self.statusBar().showMessage(message)
-        self.worker_thread = None
-
-    def _start_worker(self, task_type):
+    def start_batch_word(self):
         if not self.lrmx_files:
-            QMessageBox.warning(self, "警告", "请先打开文件夹。")
+            QMessageBox.information(self, "提示", "没有文件可导出")
             return
-        if self.worker_thread and self.worker_thread.isRunning():
-            QMessageBox.warning(self, "警告", "任务正在运行。")
+        output_dir = QFileDialog.getExistingDirectory(self, "选择输出目录")
+        if not output_dir:
             return
-        default_path = f"./output/{'docx' if task_type == 'convert' else 'excel'}"
-        prompt = "选择 Word 输出文件夹" if task_type == 'convert' else "选择 Excel 输出文件夹"
-        output_base_dir = QFileDialog.getExistingDirectory(self, prompt, default_path)
-        if not output_base_dir:
+        self.statusBar().showMessage("正在导出...")
+        self.worker = WorkerThread(self.lrmx_files, self.base_folder_path, "word", output_dir)
+        self.worker.progress.connect(lambda idx, msg: self.statusBar().showMessage(f"{msg}"))
+        self.worker.finished.connect(lambda result: QMessageBox.information(self, "完成", result))
+        self.worker.start()
+
+    def export_excel(self):
+        if not self.lrmx_files:
+            QMessageBox.information(self, "提示", "没有文件可导出")
             return
-        self.statusBar().showMessage("任务开始...")
-        self.worker_thread = SimpleWorkerThread(self.lrmx_files, self.base_folder_path, task_type, output_base_dir)
-        self.worker_thread.progress.connect(self.update_status)
-        self.worker_thread.finished.connect(self.task_finished)
-        self.worker_thread.start()
+        output_dir = QFileDialog.getExistingDirectory(self, "选择输出目录")
+        if not output_dir:
+            return
+        self.statusBar().showMessage("正在导出Excel...")
+        self.worker = WorkerThread(self.lrmx_files, self.base_folder_path, "excel", output_dir)
+        self.worker.progress.connect(lambda idx, msg: self.statusBar().showMessage(msg))
+        self.worker.finished.connect(lambda result: QMessageBox.information(self, "完成", result))
+        self.worker.start()
 
-    def start_conversion(self):
-        self._start_worker('convert')
+    def _show_about(self):
+        about_text = """
+        干部任免审批表编辑器 - 优化版
 
-    def export_resumes(self):
-        self._start_worker('export')
+        功能:
+        - 读取和编辑LRMX文件
+        - 导出Word文档
+        - 批量处理
+        - 排序等功能
+        
+        技术: PyQt 6
+        """
+        QMessageBox.about(self, "关于", about_text)
 
+    def _delete_current(self):
+        if self.current_index < 0 or self.current_index >= len(self.ganbu_data_list):
+            QMessageBox.information(self, "提示", "没有可删除的内容")
+            return
+        
+        ganbu = self.ganbu_data_list[self.current_index]
+        name = ganbu.XingMing if ganbu and ganbu.XingMing else "未命名人员"
+        
+        reply = QMessageBox.question(
+            self, "确认删除",
+            f"确定要删除人员 \"{name}\" 吗？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        
+        # 删除当前项
+        del self.ganbu_data_list[self.current_index]
+        del self.lrmx_files[self.current_index]
+        
+        # 更新索引
+        if len(self.ganbu_data_list) > 0:
+            if self.current_index >= len(self.ganbu_data_list):
+                self.current_index = len(self.ganbu_data_list) - 1
+            self.show_ganbu(self.current_index)
+        else:
+            self.current_index = -1
+            self.detail_view.clear_view()
+        
+        self._refresh_list()
+        self._has_unsaved_changes = True
+        self._update_title()
+        self.statusBar().showMessage("已删除当前人员")
+    
     def closeEvent(self, event):
         if self._has_unsaved_changes:
             reply = QMessageBox.question(
-                self, '未保存的更改',
-                "当前有未保存的更改，是否保存？",
+                self, "未保存的更改",
+                "是否保存当前的更改?",
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
             )
             if reply == QMessageBox.StandardButton.Save:
@@ -1179,104 +1678,17 @@ class SequoiaMainWindow(QMainWindow):
             elif reply == QMessageBox.StandardButton.Cancel:
                 event.ignore()
                 return
-        
-        if self.worker_thread and self.worker_thread.isRunning():
-            reply = QMessageBox.question(
-                self, '退出',
-                "任务正在运行，确定要退出吗？",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-            )
-            if reply == QMessageBox.StandardButton.Yes:
-                self.worker_thread.requestInterruption()
-                self.worker_thread.wait(3000)
-                event.accept()
-            else:
-                event.ignore()
-        else:
-            event.accept()
+        if self.worker and self.worker.isRunning():
+            self.worker.terminate()
+            self.worker.wait()
+        event.accept()
 
 
-class BatchModifyDialog(QDialog):
-    def __init__(self, parent, ganbu_list):
-        super().__init__(parent)
-        self.setWindowTitle("批量修改")
-        self.setMinimumWidth(500)
-        self.ganbu_list = ganbu_list
-        self.setup_ui()
-    
-    def setup_ui(self):
-        layout = QVBoxLayout(self)
-        
-        label = QLabel("选择要修改的干部:")
-        layout.addWidget(label)
-        
-        self.ganbu_list_widget = QListWidget()
-        self.ganbu_list_widget.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
-        for i, ganbu in enumerate(self.ganbu_list):
-            if ganbu:
-                item = QListWidgetItem(f"{ganbu.XingMing or '未命名'} ({i+1})")
-                item.setData(Qt.ItemDataRole.UserRole, i)
-                self.ganbu_list_widget.addItem(item)
-        layout.addWidget(self.ganbu_list_widget)
-        
-        btn_select_all = QPushButton("全选")
-        btn_select_all.clicked.connect(self.ganbu_list_widget.selectAll)
-        layout.addWidget(btn_select_all)
-        
-        form_group = QGroupBox("修改内容")
-        form_layout = QFormLayout(form_group)
-        
-        self.field_combo = QComboBox()
-        self.field_combo.addItems([
-            "呈报单位", "填表人", "填表时间", "年龄计算时点"
-        ])
-        form_layout.addRow("修改字段:", self.field_combo)
-        
-        self.value_edit = QLineEdit()
-        form_layout.addRow("新值:", self.value_edit)
-        
-        layout.addWidget(form_group)
-        
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-    
-    def accept(self):
-        selected_indices = []
-        for item in self.ganbu_list_widget.selectedItems():
-            selected_indices.append(item.data(Qt.ItemDataRole.UserRole))
-        
-        if not selected_indices:
-            QMessageBox.warning(self, "警告", "请至少选择一个干部。")
-            return
-        
-        field_map = {
-            "呈报单位": "ChengBaoDanWei",
-            "填表人": "TianBiaoRen",
-            "填表时间": "TianBiaoShiJian",
-            "年龄计算时点": "JiSuanNianLingShiJian"
-        }
-        
-        field_name = field_map.get(self.field_combo.currentText())
-        new_value = self.value_edit.text()
-        
-        if not field_name:
-            return
-        
-        for idx in selected_indices:
-            if 0 <= idx < len(self.ganbu_list) and self.ganbu_list[idx]:
-                setattr(self.ganbu_list[idx], field_name, new_value)
-        
-        super().accept()
-
-
-from PySide6.QtWidgets import QInputDialog
-from PySide6.QtCore import QUrl
-
-
-def run_sequoia_app():
+def run_optimized_app():
     app = QApplication(sys.argv)
-    window = SequoiaMainWindow()
+    window = OptimizedMainWindow()
     window.show()
     sys.exit(app.exec())
+
+if __name__ == "__main__":
+    run_optimized_app()
