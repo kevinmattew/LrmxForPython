@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QInputDialog, QCheckBox, QDateEdit
 )
 from PySide6.QtGui import QIcon, QPixmap, QFont, QFontMetrics, QDesktopServices, QAction, QKeySequence
+from typing import List, Optional
 from PySide6.QtCore import Qt, QSize, Signal, QThread, QDate
 
 from core.lrmx_parser import parse_lrmx
@@ -1030,7 +1031,7 @@ class GanbuDetailView(QScrollArea):
         self.f_tianbiaoshijian.setText(ganbu.TianBiaoShiJian or "")
         self.f_tianbiaoren.setText(ganbu.TianBiaoRen or "")
         
-        for field in fields:
+        for field in line_fields + combo_fields:
             field.blockSignals(False)
         
         self._refresh_jianli_table()

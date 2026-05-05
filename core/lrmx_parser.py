@@ -1,12 +1,13 @@
 # LrmxToWord_Python/core/lrmx_parser.py
 import re
+from typing import Optional, List
 from lxml import etree
 from models.ganbu import GanBu
 from models.jianli import JianLi
 from models.jiatingchengyuan import JiaTingChengYuan
 from utils.tools import is_start_with_number, calculate_age, get_date_from_id, null_to_empty
 
-def _parse_jianli(jianli_text: str) -> list[JianLi]:
+def _parse_jianli(jianli_text: str) -> List[JianLi]:
     """
     解析简历文本块 (移植自 Form1.cs LrmxToClass)
     """
@@ -39,7 +40,7 @@ def _parse_jianli(jianli_text: str) -> list[JianLi]:
             
     return jianli_list
 
-def _parse_jiating(jiating_node, ganbu_obj: GanBu) -> list[JiaTingChengYuan]:
+def _parse_jiating(jiating_node, ganbu_obj: GanBu) -> List[JiaTingChengYuan]:
     """
     解析家庭成员 XML 节点 (移植自 Form1.cs LrmxToClass)
     """
@@ -73,7 +74,7 @@ def _parse_jiating(jiating_node, ganbu_obj: GanBu) -> list[JiaTingChengYuan]:
         
     return jtcy_list
 
-def parse_lrmx(file_path: str) -> GanBu | None:
+def parse_lrmx(file_path: str) -> Optional[GanBu]:
     """
     解析 Lrmx 文件并返回一个 GanBu 对象 (移植自 Form1.cs LrmxToClass)
     """
