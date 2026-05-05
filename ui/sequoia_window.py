@@ -827,10 +827,9 @@ class GanbuDetailView(QScrollArea):
         self.f_jianli.setAlternatingRowColors(True)
         self.f_jianli.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.f_jianli.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.f_jianli.setMinimumRowCount(6)
+        self.f_jianli.setMinimumHeight(180)
         self.f_jianli.doubleClicked.connect(self._edit_jianli_item)
         self.f_jianli.setToolTip("双击条目可以编辑")
-        self._update_jianli_table_height()
         layout.addWidget(self.f_jianli)
 
         self.main_layout.addWidget(group)
@@ -860,10 +859,9 @@ class GanbuDetailView(QScrollArea):
         self.f_jiating.setAlternatingRowColors(True)
         self.f_jiating.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.f_jiating.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.f_jiating.setMinimumRowCount(6)
+        self.f_jiating.setMinimumHeight(180)
         self.f_jiating.doubleClicked.connect(self._edit_jiating_item)
         self.f_jiating.setToolTip("双击条目可以编辑")
-        self._update_jiating_table_height()
         layout.addWidget(self.f_jiating)
         
         self.main_layout.addWidget(group)
