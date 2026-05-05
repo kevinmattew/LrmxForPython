@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QSizePolicy, QSpacerItem,
     QFileDialog, QMessageBox, QListWidget, QListWidgetItem, QComboBox,
     QDialog, QDialogButtonBox, QTabWidget, QMenuBar, QToolBar, QStatusBar,
-    QInputDialog, QCheckBox, QDateEdit
+    QInputDialog, QCheckBox, QDateEdit, QRadioButton, QButtonGroup
 )
 from PySide6.QtGui import QIcon, QPixmap, QFont, QFontMetrics, QDesktopServices, QAction, QKeySequence
 from typing import List, Optional
@@ -447,6 +447,81 @@ class BatchModifyDialog(QDialog):
                     g.TianBiaoRen = self.tbr_edit.text()
 
 
+class BatchExportDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("批量导出Word")
+        self.setMinimumWidth(400)
+        self.export_mode = "separate"
+        self.output_filename = ""
+        self.setup_ui()
+
+    def setup_ui(self):
+        layout = QVBoxLayout(self)
+
+        label = QLabel("请选择导出方式：")
+        layout.addWidget(label)
+
+        self.mode_group = QButtonGroup(self)
+
+        self.radio_separate = QRadioButton("分开导出（每个人员一个Word文件）")
+        self.radio_separate.setChecked(True)
+        self.mode_group.addButton(self.radio_separate, 1)
+        layout.addWidget(self.radio_separate)
+
+        self.radio_single = QRadioButton("合并导出（所有人员合并到一个Word文件）")
+        self.mode_group.addButton(self.radio_single, 2)
+        layout.addWidget(self.radio_single)
+
+        self.filename_layout = QHBoxLayout()
+        self.filename_label = QLabel("文件名：")
+        self.filename_edit = QLineEdit("干部任免审批表汇总.docx")
+        self.filename_layout.addWidget(self.filename_label)
+        self.filename_layout.addWidget(self.filename_edit)
+        self.filename_layout.addStretch()
+        layout.addLayout(self.filename_layout)
+
+        self.filename_edit.setEnabled(False)
+        self.radio_single.toggled.connect(lambda checked: self.filename_edit.setEnabled(checked))
+
+        info_label = QLabel("提示：合并导出时，所有人员的审批表将按顺序合并到一个Word文档中。")
+        info_label.setStyleSheet("color: #666; font-size: 12px;")
+        layout.addWidget(info_label)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def accept(self):
+        if self.radio_single.isChecked():
+            self.export_mode = "single"
+            self.output_filename = self.filename_edit.text().strip()
+            if not self.output_filename:
+                QMessageBox.warning(self, "警告", "请输入文件名")
+                return
+        else:
+            self.export_mode = "separate"
+            self.output_filename = ""
+        super().accept()
+
+
+class GanbuDraggableListWidget(QListWidget):
+    item_reordered = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setDragEnabled(True)
+        self.setAcceptDrops(True)
+        self.setDropIndicatorShown(True)
+        self.setDragDropMode(QListWidget.DragDropMode.InternalMove)
+        self.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+
+    def dropEvent(self, event):
+        super().dropEvent(event)
+        self.item_reordered.emit()
+
+
 class GanbuDetailView(QScrollArea):
     data_changed = Signal()
     
@@ -495,7 +570,52 @@ class GanbuDetailView(QScrollArea):
         label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         field = self._create_field()
         return label, field
-    
+
+    def _create_date_field_helper(self, label_text):
+        label = QLabel(label_text + ":")
+        label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+        date_widget = QWidget()
+        date_layout = QHBoxLayout(date_widget)
+        date_layout.setContentsMargins(0, 0, 0, 0)
+        date_layout.setSpacing(4)
+
+        date_edit = QDateEdit()
+        date_edit.setCalendarPopup(True)
+        date_edit.setDisplayFormat("yyyy.MM")
+        date_edit.setDate(QDate.currentDate())
+        date_edit.dateChanged.connect(self._on_data_changed)
+
+        clear_btn = QPushButton("×")
+        clear_btn.setFixedSize(24, 24)
+        clear_btn.setStyleSheet("border: none; font-size: 14px; color: #999;")
+        clear_btn.clicked.connect(lambda: date_edit.setDate(QDate()))
+        clear_btn.clicked.connect(self._on_data_changed)
+
+        date_layout.addWidget(date_edit)
+        date_layout.addWidget(clear_btn)
+
+        return label, date_edit, date_widget
+
+    def _parse_date_str(self, date_str):
+        if not date_str:
+            return QDate()
+        date_str = date_str.replace("-", ".").replace("/", ".")
+        parts = date_str.split(".")
+        if len(parts) >= 2:
+            try:
+                year = int(parts[0])
+                month = int(parts[1])
+                return QDate(year, month, 1)
+            except:
+                return QDate()
+        return QDate()
+
+    def _date_to_str(self, qdate):
+        if not qdate or not qdate.isValid():
+            return ""
+        return qdate.toString("yyyy.MM")
+
     def _create_grid_combo_helper(self, label_text, items, editable=True):
         label = QLabel(label_text + ":")
         label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -516,18 +636,17 @@ class GanbuDetailView(QScrollArea):
         l_xingming, self.f_xingming = self._create_grid_field_helper("姓名")
         self.f_xingming.setPlaceholderText("请输入姓名")
         l_xingbie, self.f_xingbie = self._create_grid_combo_helper("性别", ["", "男", "女"])
-        l_csny, self.f_csny = self._create_grid_field_helper("出生年月")
-        self.f_csny.setPlaceholderText("如：1990.05")
+        l_csny, self.f_csny, csny_widget = self._create_date_field_helper("出生年月")
         l_nianling, self.f_nianling = self._create_grid_field_helper("年龄")
         self.f_nianling.setReadOnly(True)
         self.f_nianling.setStyleSheet("background-color: #F8F8F8;")
-        
+
         grid_layout.addWidget(l_xingming, 0, 0)
         grid_layout.addWidget(self.f_xingming, 0, 1)
         grid_layout.addWidget(l_xingbie, 0, 2)
         grid_layout.addWidget(self.f_xingbie, 0, 3)
         grid_layout.addWidget(l_csny, 0, 4)
-        grid_layout.addWidget(self.f_csny, 0, 5)
+        grid_layout.addWidget(csny_widget, 0, 5)
         grid_layout.addWidget(l_nianling, 1, 0)
         grid_layout.addWidget(self.f_nianling, 1, 1)
         
@@ -552,16 +671,14 @@ class GanbuDetailView(QScrollArea):
         grid_layout.addWidget(l_csd, 2, 0)
         grid_layout.addWidget(self.f_csd, 2, 1)
         
-        l_rdsj, self.f_rdsj = self._create_grid_field_helper("入党时间")
-        self.f_rdsj.setPlaceholderText("如：2010.07")
-        l_cjgzsj, self.f_cjgzsj = self._create_grid_field_helper("参加工作时间")
-        self.f_cjgzsj.setPlaceholderText("如：2012.08")
+        l_rdsj, self.f_rdsj, rdsj_widget = self._create_date_field_helper("入党时间")
+        l_cjgzsj, self.f_cjgzsj, cjgzsj_widget = self._create_date_field_helper("参加工作时间")
         jiankang_list = ["", "健康", "良好", "一般", "较弱", "残疾"]
         l_jkzk, self.f_jkzk = self._create_grid_combo_helper("健康状况", jiankang_list)
         grid_layout.addWidget(l_rdsj, 2, 2)
-        grid_layout.addWidget(self.f_rdsj, 2, 3)
+        grid_layout.addWidget(rdsj_widget, 2, 3)
         grid_layout.addWidget(l_cjgzsj, 2, 4)
-        grid_layout.addWidget(self.f_cjgzsj, 2, 5)
+        grid_layout.addWidget(cjgzsj_widget, 2, 5)
         grid_layout.addWidget(l_jkzk, 3, 0)
         grid_layout.addWidget(self.f_jkzk, 3, 1)
         
@@ -680,7 +797,7 @@ class GanbuDetailView(QScrollArea):
     def _create_jianli_group(self):
         group = QGroupBox("简历")
         layout = QVBoxLayout(group)
-        
+
         btn_layout = QHBoxLayout()
         btn_add = QPushButton("➕ 添加")
         btn_add.clicked.connect(self._add_jianli_item)
@@ -692,7 +809,7 @@ class GanbuDetailView(QScrollArea):
         btn_down.clicked.connect(self._move_jianli_down)
         btn_del = QPushButton("🗑️ 删除")
         btn_del.clicked.connect(self._del_jianli_item)
-        
+
         btn_layout.addWidget(btn_add)
         btn_layout.addWidget(btn_edit)
         btn_layout.addWidget(btn_up)
@@ -700,7 +817,7 @@ class GanbuDetailView(QScrollArea):
         btn_layout.addWidget(btn_del)
         btn_layout.addStretch()
         layout.addLayout(btn_layout)
-        
+
         self.f_jianli = QTableWidget()
         self.f_jianli.setColumnCount(3)
         self.f_jianli.setHorizontalHeaderLabels(["开始年月", "结束年月", "经历"])
@@ -710,11 +827,12 @@ class GanbuDetailView(QScrollArea):
         self.f_jianli.setAlternatingRowColors(True)
         self.f_jianli.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.f_jianli.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.f_jianli.setMaximumHeight(200)
+        self.f_jianli.setMinimumRowCount(6)
         self.f_jianli.doubleClicked.connect(self._edit_jianli_item)
         self.f_jianli.setToolTip("双击条目可以编辑")
+        self._update_jianli_table_height()
         layout.addWidget(self.f_jianli)
-        
+
         self.main_layout.addWidget(group)
 
     def _create_jiating_group(self):
@@ -742,9 +860,10 @@ class GanbuDetailView(QScrollArea):
         self.f_jiating.setAlternatingRowColors(True)
         self.f_jiating.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.f_jiating.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.f_jiating.setMaximumHeight(150)
+        self.f_jiating.setMinimumRowCount(6)
         self.f_jiating.doubleClicked.connect(self._edit_jiating_item)
         self.f_jiating.setToolTip("双击条目可以编辑")
+        self._update_jiating_table_height()
         layout.addWidget(self.f_jiating)
         
         self.main_layout.addWidget(group)
@@ -913,22 +1032,42 @@ class GanbuDetailView(QScrollArea):
     def _refresh_jianli_table(self):
         if not self._current_ganbu:
             return
-        self.f_jianli.setRowCount(len(self._current_ganbu.JianLi))
+        row_count = max(6, len(self._current_ganbu.JianLi))
+        self.f_jianli.setRowCount(row_count)
         for row, jl in enumerate(self._current_ganbu.JianLi):
             self.f_jianli.setItem(row, 0, QTableWidgetItem(jl.KaiShiNianYue or ""))
             self.f_jianli.setItem(row, 1, QTableWidgetItem(jl.JieSuNianYue or ""))
             self.f_jianli.setItem(row, 2, QTableWidgetItem(jl.JingLi or ""))
+        self._update_jianli_table_height()
+
+    def _update_jianli_table_height(self):
+        row_count = self.f_jianli.rowCount()
+        visible_rows = max(6, row_count)
+        row_height = 30
+        header_height = self.f_jianli.horizontalHeader().height()
+        total_height = header_height + (visible_rows * row_height) + 5
+        self.f_jianli.setMaximumHeight(total_height)
 
     def _refresh_jiating_table(self):
         if not self._current_ganbu:
             return
-        self.f_jiating.setRowCount(len(self._current_ganbu.JiaTingChengYuan))
+        row_count = max(6, len(self._current_ganbu.JiaTingChengYuan))
+        self.f_jiating.setRowCount(row_count)
         for row, jtcy in enumerate(self._current_ganbu.JiaTingChengYuan):
             self.f_jiating.setItem(row, 0, QTableWidgetItem(jtcy.ChengWei or ""))
             self.f_jiating.setItem(row, 1, QTableWidgetItem(jtcy.XingMing or ""))
             self.f_jiating.setItem(row, 2, QTableWidgetItem(jtcy.ChuShengRiQi or ""))
             self.f_jiating.setItem(row, 3, QTableWidgetItem(jtcy.ZhengZhiMianMao or ""))
             self.f_jiating.setItem(row, 4, QTableWidgetItem(jtcy.GongZuoDanWeiJiZhiWu or ""))
+        self._update_jiating_table_height()
+
+    def _update_jiating_table_height(self):
+        row_count = self.f_jiating.rowCount()
+        visible_rows = max(6, row_count)
+        row_height = 30
+        header_height = self.f_jiating.horizontalHeader().height()
+        total_height = header_height + (visible_rows * row_height) + 5
+        self.f_jiating.setMaximumHeight(total_height)
 
     def _sync_ui_to_ganbu(self):
         if not self._current_ganbu:
@@ -937,12 +1076,12 @@ class GanbuDetailView(QScrollArea):
         
         g.XingMing = self.f_xingming.text()
         g.XingBie = self.f_xingbie.currentText()
-        g.ChuShengNianYue = self.f_csny.text()
+        g.ChuShengNianYue = self._date_to_str(self.f_csny.date())
         g.MinZu = self.f_minzu.currentText()
         g.JiGuan = self.f_jiguan.text()
         g.ChuShengDi = self.f_csd.text()
-        g.RuDangShiJian = self.f_rdsj.text()
-        g.CanJiaGongZuoShiJian = self.f_cjgzsj.text()
+        g.RuDangShiJian = self._date_to_str(self.f_rdsj.date())
+        g.CanJiaGongZuoShiJian = self._date_to_str(self.f_cjgzsj.date())
         g.JianKangZhuangKuang = self.f_jkzk.currentText()
         g.ZhuanYeJiShuZhiWu = self.f_zyjszw.text()
         g.ShuXiZhuanYeYouHeZhuanChang = self.f_sxzy.text()
@@ -998,13 +1137,13 @@ class GanbuDetailView(QScrollArea):
         
         self.f_xingming.setText(ganbu.XingMing or "")
         self._set_combo_text(self.f_xingbie, ganbu.XingBie or "")
-        self.f_csny.setText(ganbu.ChuShengNianYue or "")
+        self.f_csny.setDate(self._parse_date_str(ganbu.ChuShengNianYue))
         self.f_nianling.setText(str(ganbu.NianLing) if ganbu.NianLing else "")
         self._set_combo_text(self.f_minzu, ganbu.MinZu or "")
         self.f_jiguan.setText(ganbu.JiGuan or "")
         self.f_csd.setText(ganbu.ChuShengDi or "")
-        self.f_rdsj.setText(ganbu.RuDangShiJian or "")
-        self.f_cjgzsj.setText(ganbu.CanJiaGongZuoShiJian or "")
+        self.f_rdsj.setDate(self._parse_date_str(ganbu.RuDangShiJian))
+        self.f_cjgzsj.setDate(self._parse_date_str(ganbu.CanJiaGongZuoShiJian))
         self._set_combo_text(self.f_jkzk, ganbu.JianKangZhuangKuang or "")
         self.f_zyjszw.setText(ganbu.ZhuanYeJiShuZhiWu or "")
         self.f_sxzy.setText(ganbu.ShuXiZhuanYeYouHeZhuanChang or "")
@@ -1097,19 +1236,18 @@ class WorkerThread(QThread):
                 if ganbu:
                     ganbu_list.append(ganbu)
                     if self.task_type == "word":
-                        try:
-                            rel_path = os.path.relpath(os.path.dirname(file_path), start=self.base_path) if self.base_path else ""
-                            if rel_path == ".":
-                                rel_path = ""
-                            output_filename = f"{os.path.splitext(os.path.basename(file_path))[0]}-任免审批表.docx"
-                            output_subdir = os.path.join(self.output_dir, rel_path)
-                            os.makedirs(output_subdir, exist_ok=True)
-                            output_path = os.path.join(output_subdir, output_filename)
-                            create_word_doc_docx(ganbu, template_path, output_path)
+                        rel_path = os.path.relpath(os.path.dirname(file_path), start=self.base_path) if self.base_path else ""
+                        if rel_path == ".":
+                            rel_path = ""
+                        output_filename = f"{os.path.splitext(os.path.basename(file_path))[0]}-任免审批表.docx"
+                        output_subdir = os.path.join(self.output_dir, rel_path)
+                        os.makedirs(output_subdir, exist_ok=True)
+                        output_path = os.path.join(output_subdir, output_filename)
+                        if create_word_doc_docx(ganbu, template_path, output_path):
                             self.progress.emit(idx, f"已生成: {output_filename}")
-                        except Exception as e:
+                        else:
                             has_errors = True
-                            self.progress.emit(idx, f"生成失败: {e}")
+                            self.progress.emit(idx, f"生成失败")
                 else:
                     has_errors = True
                 
@@ -1321,12 +1459,13 @@ class OptimizedMainWindow(QMainWindow):
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(8, 8, 8, 8)
         
-        list_label = QLabel("人员列表")
+        list_label = QLabel("人员列表（可拖拽排序）")
         list_label.setStyleSheet("font-weight: 600; font-size: 14px; padding: 4px 0;")
         left_layout.addWidget(list_label)
-        
-        self.file_list = QListWidget()
+
+        self.file_list = GanbuDraggableListWidget()
         self.file_list.itemClicked.connect(self._on_list_clicked)
+        self.file_list.item_reordered.connect(self._on_list_reordered)
         left_layout.addWidget(self.file_list)
         
         nav_layout = QHBoxLayout()
@@ -1364,6 +1503,21 @@ class OptimizedMainWindow(QMainWindow):
                 elif reply == QMessageBox.StandardButton.Cancel:
                     return
             self.show_ganbu(index)
+
+    def _on_list_reordered(self):
+        old_files = self.lrmx_files.copy()
+        old_data = self.ganbu_data_list.copy()
+
+        new_order = []
+        for i in range(self.file_list.count()):
+            new_order.append(i)
+
+        self.lrmx_files = [old_files[i] for i in new_order]
+        self.ganbu_data_list = [old_data[i] for i in new_order]
+
+        self._has_unsaved_changes = True
+        self._update_title()
+        self.statusBar().showMessage("人员顺序已调整")
 
     def _on_data_changed(self):
         self._has_unsaved_changes = True
@@ -1597,14 +1751,122 @@ class OptimizedMainWindow(QMainWindow):
         if not self.lrmx_files:
             QMessageBox.information(self, "提示", "没有文件可导出")
             return
+
+        dialog = BatchExportDialog(self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
         output_dir = QFileDialog.getExistingDirectory(self, "选择输出目录")
         if not output_dir:
             return
-        self.statusBar().showMessage("正在导出...")
-        self.worker = WorkerThread(self.lrmx_files, self.base_folder_path, "word", output_dir)
-        self.worker.progress.connect(lambda idx, msg: self.statusBar().showMessage(f"{msg}"))
-        self.worker.finished.connect(lambda result: QMessageBox.information(self, "完成", result))
-        self.worker.start()
+
+        if dialog.export_mode == "single":
+            self._export_batch_merged(dialog.output_filename, output_dir)
+        else:
+            self.statusBar().showMessage("正在导出...")
+            self.worker = WorkerThread(self.lrmx_files, self.base_folder_path, "word", output_dir)
+            self.worker.progress.connect(lambda idx, msg: self.statusBar().showMessage(f"{msg}"))
+            self.worker.finished.connect(lambda result: QMessageBox.information(self, "完成", result))
+            self.worker.start()
+
+    def _export_batch_merged(self, filename, output_dir):
+        if not self.ganbu_data_list:
+            QMessageBox.information(self, "提示", "没有可导出的人员数据")
+            return
+
+        template_path = "./resources/spbmb1.docx"
+        output_path = os.path.join(output_dir, filename)
+
+        from docx import Document
+        from docx.oxml.ns import qn
+
+        try:
+            merged_doc = Document()
+            merged_doc.core_properties.title = "干部任免审批表汇总"
+
+            for idx, ganbu in enumerate(self.ganbu_data_list):
+                if not ganbu:
+                    continue
+
+                self.statusBar().showMessage(f"正在处理: {ganbu.XingMing or f'人员{idx+1}'}")
+                QApplication.processEvents()
+
+                template_doc = Document(template_path)
+
+                for p in template_doc.paragraphs:
+                    if "填表人：" in "".join(run.text for run in p.runs):
+                        for r_idx in range(len(p.runs)-1, -1, -1):
+                            p._element.remove(p.runs[r_idx]._element)
+                        p.add_run(f"填表人：{ganbu.TianBiaoRen or ''}")
+                        break
+
+                if len(template_doc.tables) >= 3:
+                    from core.word_writer_docx import (
+                        add_picture_to_cell_preserve_format, set_cell_text_preserve_paragraph,
+                        set_edu_cell_preserve_format, fill_jianli_cell_autofit,
+                        fill_jiangcheng_cell_autofit, set_edu_data_in_cell_preserve_format,
+                        set_cell_text_and_format, set_cell_border, clean_text_for_match,
+                        WD_PARAGRAPH_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT, WD_LINE_SPACING,
+                        WD_ROW_HEIGHT_RULE, Pt, Cm
+                    )
+
+                    main_table, other_table = template_doc.tables[1], template_doc.tables[2]
+
+                    add_picture_to_cell_preserve_format(main_table, 0, 7, ganbu.ZhaoPian)
+                    set_cell_text_preserve_paragraph(main_table, 0, 2, ganbu.XingMing)
+                    set_cell_text_preserve_paragraph(main_table, 0, 4, ganbu.XingBie)
+                    csny_text = f"{ganbu.ChuShengNianYue[0:6]}（{ganbu.NianLing}岁）" if len(ganbu.ChuShengNianYue or "") >= 6 else f"（{ganbu.NianLing}岁）"
+                    set_cell_text_preserve_paragraph(main_table, 0, 6, csny_text)
+                    set_cell_text_preserve_paragraph(main_table, 1, 2, ganbu.MinZu)
+                    set_cell_text_preserve_paragraph(main_table, 1, 4, ganbu.JiGuan)
+                    set_cell_text_preserve_paragraph(main_table, 1, 6, ganbu.ChuShengDi)
+                    set_cell_text_preserve_paragraph(main_table, 2, 2, ganbu.RuDangShiJian)
+                    set_cell_text_preserve_paragraph(main_table, 2, 4, ganbu.CanJiaGongZuoShiJian)
+                    set_cell_text_preserve_paragraph(main_table, 2, 6, ganbu.JianKangZhuangKuang)
+                    set_cell_text_preserve_paragraph(main_table, 3, 2, ganbu.ZhuanYeJiShuZhiWu)
+                    set_cell_text_preserve_paragraph(main_table, 3, 5, ganbu.ShuXiZhuanYeYouHeZhuanChang)
+                    set_edu_cell_preserve_format(main_table, 6, 3, ganbu.ZaiZhiJiaoYu_XueLi, ganbu.ZaiZhiJiaoYu_XueWei)
+                    set_edu_cell_preserve_format(main_table, 6, 6, ganbu.ZaiZhiJiaoYu_XueLi_BiYeYuanXiaoXi, ganbu.ZaiZhiJiaoYu_XueWei_BiYeYuanXiaoXi)
+                    set_cell_text_preserve_paragraph(main_table, 8, 3, ganbu.XianRenZhiWu)
+                    set_cell_text_preserve_paragraph(main_table, 9, 3, ganbu.NiRenZhiWu)
+                    set_cell_text_preserve_paragraph(main_table, 10, 3, ganbu.NiMianZhiWu)
+                    fill_jianli_cell_autofit(main_table, 11, 1, ganbu.JianLi)
+
+                    qrz_edu_xlxw_filled, qrz_edu_byyx_filled = False, False
+                    zz_edu_xlxw_filled, zz_edu_byyx_filled = False, False
+                    for i, row in enumerate(main_table.rows):
+                        if not (4 <= i <= 7): continue
+                        cells = row.cells
+                        for j, cell in enumerate(cells):
+                            text = clean_text_for_match(cell.text)
+                            if not text: continue
+                            if text == "全日制教育" and not qrz_edu_xlxw_filled and j + 1 < len(cells):
+                                set_edu_data_in_cell_preserve_format(cells[j + 1], ganbu.QuanRiZhiJiaoYu_XueLi, ganbu.QuanRiZhiJiaoYu_XueWei); qrz_edu_xlxw_filled = True
+                            elif text == "毕业院校系及专业" and not qrz_edu_byyx_filled and j + 1 < len(cells):
+                                set_edu_data_in_cell_preserve_format(cells[j + 1], ganbu.QuanRiZhiJiaoYu_XueLi_BiYeYuanXiaoXi, ganbu.QuanRiZhiJiaoYu_XueWei_BiYeYuanXiaoXi); qrz_edu_byyx_filled = True
+                            elif text == "在职教育" and not zz_edu_xlxw_filled and j + 1 < len(cells):
+                                set_edu_data_in_cell_preserve_format(cells[j + 1], ganbu.ZaiZhiJiaoYu_XueLi, ganbu.ZaiZhiJiaoYu_XueWei); zz_edu_xlxw_filled = True
+                            elif text == "毕业院校系及专业" and qrz_edu_byyx_filled and not zz_edu_byyx_filled and j + 1 < len(cells):
+                                set_edu_data_in_cell_preserve_format(cells[j + 1], ganbu.ZaiZhiJiaoYu_XueLi_BiYeYuanXiaoXi, ganbu.ZaiZhiJiaoYu_XueWei_BiYeYuanXiaoXi); zz_edu_byyx_filled = True
+
+                    fill_jiangcheng_cell_autofit(other_table, 0, 1, ganbu.JiangChengQingKuang)
+                    set_cell_text_preserve_paragraph(other_table, 1, 1, ganbu.NianDuKaoHeJieGuo)
+                    set_cell_text_preserve_paragraph(other_table, 2, 1, ganbu.RenMianLiYou)
+
+                    for element in template_doc.element.body:
+                        merged_doc.element.body.append(element)
+
+                    if idx < len(self.ganbu_data_list) - 1:
+                        merged_doc.add_page_break()
+
+            merged_doc.save(output_path)
+            self.statusBar().showMessage("导出完成")
+            QMessageBox.information(self, "成功", f"已导出合并文档:\n{output_path}")
+        except Exception as e:
+            self.statusBar().showMessage("导出失败")
+            QMessageBox.critical(self, "错误", f"导出失败:\n{str(e)}")
+            import traceback
+            traceback.print_exc()
 
     def export_excel(self):
         if not self.lrmx_files:
