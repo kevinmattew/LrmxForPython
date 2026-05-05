@@ -52,9 +52,9 @@ def calculate_age(birth_date: str, calc_date: str = "", fill_date: str = "") -> 
     """
     根据出生日期、计算日期或填表日期计算年龄 (移植自 Tools.cs)
     """
-    birth_date = birth_date.replace("-", "").strip()
-    calc_date = calc_date.replace("-", "").strip()
-    fill_date = fill_date.replace("-", "").strip()
+    birth_date = birth_date.replace("-", "").replace(".", "").strip()
+    calc_date = calc_date.replace("-", "").replace(".", "").strip()
+    fill_date = fill_date.replace("-", "").replace(".", "").strip()
 
     if not birth_date or len(birth_date) < 6:
         return 0

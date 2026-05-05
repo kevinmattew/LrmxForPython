@@ -20,12 +20,15 @@ def _parse_jianli(jianli_text: str) -> list[JianLi]:
     for line in lines:
         if is_start_with_number(line):
             jl = JianLi()
-            parts = re.split(r'\s{2,}|--|——', line, 1) 
+            parts = re.split(r'\s{2,}', line, maxsplit=1)
+            
+            if len(parts) == 1:
+                parts = re.split(r'--', line, maxsplit=1)
             
             time_part = parts[0].strip()
             jingli_part = parts[1].strip() if len(parts) > 1 else ""
 
-            time_split = re.split(r'-|—', time_part, 1)
+            time_split = re.split(r'-|—', time_part, maxsplit=1)
             
             jl.KaiShiNianYue = time_split[0].strip().replace(" ", "")
             jl.JieSuNianYue = time_split[1].strip().replace(" ", "") if len(time_split) > 1 else ""
@@ -50,7 +53,13 @@ def _parse_jiating(jiating_node, ganbu_obj: GanBu) -> list[JiaTingChengYuan]:
             field_name = field_node.tag
             field_value = field_node.text.strip() if field_node.text else ""
             
-            if hasattr(jtcy, field_name):
+            if field_name == "NianLing":
+                if field_value:
+                    try:
+                        jtcy.NianLing = int(field_value)
+                    except ValueError:
+                        jtcy.NianLing = 0
+            elif hasattr(jtcy, field_name):
                 setattr(jtcy, field_name, field_value)
 
         jtcy.ChuShengRiQi = jtcy.ChuShengRiQi.replace("\n", "").replace("-", "").strip()
@@ -69,12 +78,12 @@ def parse_lrmx(file_path: str) -> GanBu | None:
     解析 Lrmx 文件并返回一个 GanBu 对象 (移植自 Form1.cs LrmxToClass)
     """
     try:
-        # 使用 lxml 解析，并处理编码问题
         parser = etree.XMLParser(recover=True, encoding='utf-8')
         tree = etree.parse(file_path, parser)
         root = tree.getroot()
         
         ganbu_obj = GanBu()
+        jtcy_node_to_process = None
 
         for node in root:
             node_name = node.tag
@@ -83,9 +92,14 @@ def parse_lrmx(file_path: str) -> GanBu | None:
             if node_name == "JianLi":
                 ganbu_obj.JianLi = _parse_jianli(node.text)
             elif node_name == "JiaTingChengYuan":
-                # 延迟处理，先保存节点
                 jtcy_node_to_process = node
-            elif hasattr(ganbu_obj, node_name):
+            elif node_name == "NianLing":
+                if node_text:
+                    try:
+                        ganbu_obj.NianLing = int(node_text)
+                    except ValueError:
+                        ganbu_obj.NianLing = 0
+            elif hasattr(ganbu_obj, node_name) and not isinstance(getattr(ganbu_obj, node_name), list):
                 setattr(ganbu_obj, node_name, node_text)
 
         # 处理出生年月和年龄
