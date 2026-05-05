@@ -49,11 +49,13 @@ def _parse_jiating(jiating_node, ganbu_obj: GanBu) -> List[JiaTingChengYuan]:
         return jtcy_list
 
     for member_node in jiating_node:
+        if member_node.tag not in ["Member", "Item"]:
+            continue
         jtcy = JiaTingChengYuan()
         for field_node in member_node:
             field_name = field_node.tag
             field_value = field_node.text.strip() if field_node.text else ""
-            
+
             if field_name == "NianLing":
                 if field_value:
                     try:
@@ -66,12 +68,12 @@ def _parse_jiating(jiating_node, ganbu_obj: GanBu) -> List[JiaTingChengYuan]:
         jtcy.ChuShengRiQi = jtcy.ChuShengRiQi.replace("\n", "").replace("-", "").strip()
         if len(jtcy.ChuShengRiQi) >= 6:
             jtcy.NianLing = calculate_age(
-                jtcy.ChuShengRiQi, 
-                ganbu_obj.JiSuanNianLingShiJian, 
+                jtcy.ChuShengRiQi,
+                ganbu_obj.JiSuanNianLingShiJian,
                 ganbu_obj.TianBiaoShiJian
             )
         jtcy_list.append(jtcy)
-        
+
     return jtcy_list
 
 def parse_lrmx(file_path: str) -> Optional[GanBu]:
@@ -88,7 +90,7 @@ def parse_lrmx(file_path: str) -> Optional[GanBu]:
 
         for node in root:
             node_name = node.tag
-            node_text = node.text.strip() if node.text else ""
+            node_text = (node.text or "").strip()
 
             if node_name == "JianLi":
                 ganbu_obj.JianLi = _parse_jianli(node.text)
