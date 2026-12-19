@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>官方《干部任免审批表编辑器》V3.2.1.16 Windows 版 界面与功能研究报告</title>
+<style>
+  :root{
+    --ink:#1f2328; --muted:#5b6470; --line:#dfe3e8; --bg:#f6f7f9;
+    --accent:#2E4881; --accent2:#C4D6E4; --warn:#b45309; --ok:#166534;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+       line-height:1.75;font-size:15px}
+  header{background:linear-gradient(135deg,#2E4881,#4a6dab);color:#fff;padding:34px 28px 26px}
+  header h1{margin:0 0 8px;font-size:25px;letter-spacing:.5px}
+  header .sub{opacity:.9;font-size:13.5px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px 80px}
+  section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px 26px;margin:22px 0}
+  h2{font-size:20px;margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid #eef1f5}
+  h3{font-size:16.5px;margin:22px 0 10px}
+  h4{font-size:14.5px;margin:16px 0 8px;color:#2b3440}
+  p{margin:8px 0}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+  th{background:#f1f4f8;font-weight:600;white-space:nowrap}
+  tbody tr:nth-child(even){background:#fbfcfd}
+  code{background:#f2f4f7;padding:1px 5px;border-radius:4px;font-size:12.5px;
+       font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:10px;
+       border:1px solid #cbd5e1;background:#f8fafc;color:#334155;margin-right:4px;white-space:nowrap}
+  .tag.a{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
+  .tag.b{border-color:#bfdbfe;background:#eff6ff;color:#1e40af}
+  .tag.c{border-color:#fde68a;background:#fffbeb;color:#92400e}
+  .tag.d{border-color:#e5e7eb;background:#f9fafb;color:#4b5563}
+  .note{border-left:4px solid var(--accent);background:#f7f9fc;padding:12px 16px;margin:14px 0;border-radius:0 8px 8px 0}
+  .warn{border-left:4px solid var(--warn);background:#fffbf5;padding:12px 16px;margin:14px 0;border-radius:0 8px 8px 0}
+  .ok{border-left:4px solid var(--ok);background:#f6fdf8;padding:12px 16px;margin:14px 0;border-radius:0 8px 8px 0}
+  figure{margin:16px 0;text-align:center}
+  figure img{max-width:100%;border:1px solid #cfd6de;border-radius:6px;box-shadow:0 2px 10px rgba(20,30,50,.08)}
+  figcaption{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}}
+  /* 线框图 */
+  .wf{border:2px solid #2E4881;border-radius:6px;background:#eef1f6;padding:0;font-size:11.5px;color:#33405c}
+  .wf .title{background:linear-gradient(#d5e2ee,#c4d6e4);border-bottom:1px solid #8aa4c4;
+             padding:4px 8px;font-weight:600;color:#1f2f4a}
+  .wf .body{display:flex;gap:6px;padding:6px}
+  .wf .form{flex:1;background:#fff;border:1px solid #9aa7bb;display:grid;grid-template-columns:1fr 1fr 1.15fr 1.25fr;gap:0}
+  .wf .form div{border:1px solid #dfe3ec;padding:4px 5px;min-height:26px;background:#fff}
+  .wf .form .lab{background:#e9edf6;text-align:center;white-space:pre-line;line-height:1.15}
+  .wf .form .big{grid-column:span 3;min-height:56px}
+  .wf .form .photo{grid-row:span 4;background:#fafbfd;color:#9aa4b2;text-align:center;padding-top:22px}
+  .wf .side{width:186px;background:#dde3ee;border:1px solid #9aa7bb;padding:5px;display:flex;flex-direction:column;gap:5px}
+  .wf .side .cmb{background:#fff;border:1px solid #7d8ba3;height:18px;font-size:10.5px;padding:0 4px;color:#556}
+  .wf .side .tip{background:#c4c9dc;padding:4px;font-size:10.5px;line-height:1.35;min-height:72px}
+  .wf .side .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#f4f9fc;padding:4px;border:1px solid #c3cdda}
+  .wf .side .grid span{text-align:center;font-size:10.5px;padding:6px 0;color:#1f3350}
+  .wf .side .pager{display:flex;gap:3px;justify-content:flex-end}
+  .wf .side .pager b{background:#2E4881;color:#fff;font-weight:500;font-size:10.5px;padding:2px 7px;border-radius:2px}
+  .wf .side .wide{background:#2E4881;color:#fff;text-align:center;font-size:10.5px;padding:4px;border-radius:2px}
+  .sw{display:inline-block;width:22px;height:14px;border:1px solid #9aa4b2;border-radius:3px;vertical-align:-2px;margin-right:6px}
+  .small{font-size:12.5px;color:var(--muted)}
+  .toc{columns:2;column-gap:28px}
+  .toc a{color:#2E4881;text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  .kv{display:grid;grid-template-columns:190px 1fr;gap:6px 14px;font-size:13.5px}
+  .kv b{color:#374151;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>官方《干部任免审批表编辑器》Windows 版（V3.2.1.16）界面与功能研究报告</h1>
+  <div class="sub">用于 Rust 全平台版 GUI 的界面/功能对照 · 含 C# WinForms 版（LrmxToWord）差异比对 · 2026-12-19</div>
+</header>
+
+<div class="wrap">
+
+<section id="tldr">
+  <h2>0. 结论速览</h2>
+  <div class="ok">
+    <b>已拿到官方安装包</b>：从共产党员网官方直链下载 <code>ZZBRMB3.2.1.16Setup.rar</code>（55,366,591 字节，SHA-256 <code>da253d77…912c9</code>），内含唯一文件 <code>ZZBRMB3.2.1.16Setup.exe</code>（57,844,754 字节，2018-05-03，SHA-256 <code>5602445c…af8c3</code>）。安装器为 InstallShield 21.0.289 InstallScript 工程。
+  </div>
+  <div class="warn">
+    <b>未能运行官方程序</b>：本任务沙箱是 Linux/XFCE，没有 Wine / Mono / .NET，REA 桌面能力只能操作 Chrome、LibreOffice、Thunar 等 Linux 应用；安装包载荷在 InstallShield 私有容器（<code>data1.cab</code>）中，无 <code>unshield</code> 可用，未解出 <code>ZZBRMB.exe</code>。因此<b>没有运行时截图</b>，也没有做 EXE 级窗体/资源反编译。
+  </div>
+  <p>替代取证已足够支撑对照结论：</p>
+  <ul>
+    <li><b>3 张官方编辑器真实运行截图</b>（正面第 1 页、反面第 2 页、另存为对话框），来自公开培训资料 PDF（广西某单位《任免表编辑器 V3.0 使用指南》），已附于 <code>evidence/</code>。</li>
+    <li><b>安装包文件清单</b>：从 setup.exe 的 UTF-16 文件表提取，共 130+ 项，直接暴露功能面（A4/B5/档案版打印模板、Help.CHM、9 段操作录像、快捷键配置、自动升级三件套、Aspose.Words + PrintWord.dll）。</li>
+    <li><b>官方栏目页 + 公开产品说明</b>：版本号、体积、批量修改字段清单、单/双页视图、拖拽打开、最近文件、自动校验等。</li>
+  </ul>
+  <p class="small">一句话结论：官方版是"<b>纸面即编辑器</b>"的单文档 WinForms 应用——没有菜单栏和工具栏，右侧一条竖向图标操作面板 + 字段级规则提示区，两页表格化录入，打印/导出/批量修改从同一面板进入。Rust 版应复刻这套"纸面 + 右侧操作栏"的信息架构，而不是 C# 版的"选目录 → 表格进度"批处理界面。</p>
+</section>
+
+<section id="toc">
+  <h2>目录</h2>
+  <div class="toc">
+    <div><a href="#tldr">0. 结论速览</a></div>
+    <div><a href="#evidence">1. 取证过程与证据等级</a></div>
+    <div><a href="#ui">2. 界面结构</a></div>
+    <div><a href="#func">3. 功能清单</a></div>
+    <div><a href="#flow">4. 典型操作流程</a></div>
+    <div><a href="#visual">5. 视觉风格要点</a></div>
+    <div><a href="#cs">6. 与 C# WinForms 版对照</a></div>
+    <div><a href="#py">7. 与 Python/PySide6 版对照</a></div>
+    <div><a href="#rust">8. 对 Rust 版 GUI 的直接影响</a></div>
+    <div><a href="#unknown">9. 无法验证的部分</a></div>
+    <div><a href="#legal">10. 合规与文件清单</a></div>
+  </div>
+</section>
+
+<section id="evidence">
+  <h2>1. 取证过程与证据等级</h2>
+
+  <h3>1.1 下载路径</h3>
+  <table>
+    <tr><th style="width:130px">环节</th><th>结果</th></tr>
+    <tr><td>任务给定入口</td><td><code>https://fuwu.12371.cn/rjxz/</code> → 302/JS 跳转到 <code>http://www.12371.cn/zgrjxz/</code>（总栏目）</td></tr>
+    <tr><td>定位子栏目</td><td>总栏目未直接列出该软件；官方栏目页为 <code>https://www.12371.cn/zgrjxz/rmbbjq/</code>（"任免表编辑器"）</td></tr>
+    <tr><td>官方直链</td><td><code>http://download.12371.cn//ZZBRMB3.2.1.16Setup.rar</code>（栏目页标注 52.8M）</td></tr>
+    <tr><td>实测下载</td><td>HTTP 200，<code>Content-Length: 55366591</code>，<code>Last-Modified: 2018-12-28</code>；本机落盘一致，RAR5 无加密、非固实</td></tr>
+    <tr><td>用户提供的本地路径</td><td><code>/Users/zanghuayu/Downloads/任免表编辑器3.2.1.6.exe</code> 属本任务沙箱外的 macOS 机器，<b>本环境不可访问</b>（<code>/Users</code> 不存在，<code>/workspace/.uploads</code> 为空）；已改用上述同版本官方包，版本号一致（3.2.1.16）</td></tr>
+  </table>
+
+  <h3>1.2 安装包结构（B 级证据）</h3>
+  <div class="kv">
+    <b>外层 RAR</b><span>仅 1 个成员：<code>ZZBRMB3.2.1.16Setup.exe</code></span>
+    <b>安装器类型</b><span>InstallShield 21.0.289（内嵌 <code>iKernel.dll</code> "Setup Player Unicode"、<code>InstallScript Setup Launcher Unicode</code>，文件版本 3.2.1.16，公司名"任免表编辑器V3.0"）</span>
+    <b>载荷</b><span><code>data1.cab / data1.hdr / setup.inx / layout.bin</code>（InstallShield 私有容器，非 MSCF；本机无 <code>unshield</code>，未解包）</span>
+    <b>可执行的间接证据</b><span>setup.exe 内的 UTF-16 文件表（截取片段见下表），足以还原产品组成</span>
+  </div>
+
+  <h4>从安装器文件表提取的应用组成（节选，原文照录）</h4>
+  <table>
+    <tr><th style="width:210px">类别</th><th>文件</th></tr>
+    <tr><td>主程序</td><td><code>ZZBRMB.exe</code> + <code>ZZBRMB.exe.config</code></td></tr>
+    <tr><td>外围进程</td><td><code>ZZBRMBDownLoader.exe</code>（下载器）、<code>ZZBRMBService.exe</code>（服务）、<code>ZZBRMBUpdater.exe</code>（升级器）</td></tr>
+    <tr><td>Word/打印依赖</td><td><code>Aspose.Words.dll</code>、<code>PrintWord.dll</code>、<code>Microsoft.Office.Interop.Word.dll</code>、<code>ICSharpCode.SharpZipLib.dll</code>、<code>log4net.dll</code>、<code>Aspose.Total.Product.Family.lic</code></td></tr>
+    <tr><td>打印版式配置</td><td><code>A4.config / A4.doc</code>、<code>A4_DangAn.config / A4_DangAn.doc</code>（档案专用）、<code>B5.config / B5.doc</code></td></tr>
+    <tr><td>表单/规则配置</td><td><code>RMBTemplates.xml</code>（任免表模板）、<code>EditInfo.xml</code>（可编辑项）、<code>ShortcutKey.xml</code>（快捷键）、<code>FontLocationConfig.xml</code>（字体/位置）、<code>DmGrp.xml</code>（代码组）</td></tr>
+    <tr><td>帮助</td><td><code>Help.CHM</code> + 操作录像 <code>新建/打开/保存/关闭/打印/打印预览/浏览记录/简历/入党时间.wmv</code></td></tr>
+    <tr><td>运行时</td><td><code>System.Windows.Forms.dll</code>、<code>System.Drawing.dll</code>、<code>Microsoft.VisualBasic.dll</code>、<code>dotnetinstaller.exe</code>（.NET 2.0/3.5 时代 WinForms 栈）</td></tr>
+    <tr><td>其他</td><td><code>自动升级个性化配置说明.doc</code>、<code>Desktop.ini</code>、大量 IE/MSXML 运行时文件（<code>*.browser</code>、<code>prcp.nlp</code> 等）</td></tr>
+  </table>
+  <p class="small">要点：官方版是 <b>.NET WinForms</b> 应用，Word 导出走 <b>Aspose.Words</b>（非 NPOI），打印走自研 <code>PrintWord.dll</code> + A4/B5/档案版 Word 版式文件；帮助是 CHM + 9 段录屏；快捷键、字体位置、可编辑项均外置 XML 配置——这些是 Rust 版需要对齐的"配置面"。</p>
+
+  <h3>1.3 证据等级约定</h3>
+  <p><span class="tag a">A 截图实证</span> 直接来自官方编辑器运行截图；<span class="tag b">B 文件实证</span> 来自安装包文件/清单；<span class="tag c">C 公开资料</span> 来自官方栏目页或第三方公开说明；<span class="tag d">D 推断</span> 基于 WinForms/.NET 常识与 C# 版类比。报告中每条结论均标注等级，未标注处视为 A/B 混合。</p>
+</section>
+
+<section id="ui">
+  <h2>2. 界面结构</h2>
+
+  <h3>2.1 主窗口总览 <span class="tag a">A</span></h3>
+  <figure>
+    <img src="evidence/editor-page1.jpg" alt="官方编辑器第 1 页截图">
+    <figcaption>图 1 · 正面（第 1 页）：左侧为纸面表单，右侧为竖向操作面板；窗口标题"任免表编辑器V3.0"，版本 V3.2.1.16 显示在右侧面板。<span class="small">来源：公开培训资料 PDF（第三方），仅作内部互操作研究引用，不再分发。</span></figcaption>
+  </figure>
+
+  <div class="kv">
+    <b>窗口标题</b><span>"任免表编辑器V3.0"（不含文件名/人员名）</span>
+    <b>窗口尺寸</b><span>截图 790×730 px（含边框）；客户区约 776×700 px。官方说明"能够按分辨率自动调整窗口大小"<span class="tag c">C</span></span>
+    <b>菜单栏</b><span><b>没有</b>菜单栏、没有传统横向工具栏（截图实证）；全部命令集中在右侧竖向面板</span>
+    <b>窗口框架</b><span>蓝色渐变标题栏（近 XP/经典主题），细蓝边框包裹整个客户区，右上角最小化/最大化/关闭</span>
+    <b>主区分栏</b><span>左：纸面表单（约 72% 宽）；右：操作面板（约 200 px，25% 宽）</span>
+    <b>滚动</b><span>表单区右侧有竖直滚动条，底部有水平滚动条（第 2 页截图可见）</span>
+    <b>底部条</b><span>右下角"◀ 上一页 | 下一页 ▶"翻页按钮 + "切换到宽屏"按钮（显示器图标，深蓝底白字）</span>
+    <b>未识别控件</b><span>表单左上角有一枚"紫底黑×"小方块（约 50×26 px），两页都在同一位置；疑似"关闭当前表/清除"类按钮或页签残留，<b>无法确认</b> <span class="tag d">D</span></span>
+  </div>
+
+  <h3>2.2 结构线框（按截图像素位置重绘，非原图）</h3>
+  <div class="cols">
+    <figure>
+      <div class="wf">
+        <div class="title">任免表编辑器V3.0　　—　□　✕</div>
+        <div class="body">
+          <div class="form">
+            <div class="lab">姓名</div><div></div><div class="lab">性别</div><div class="photo" style="grid-column:4">照片区（跨 4 行）</div>
+            <div class="lab">民族</div><div></div><div class="lab">籍贯</div>
+            <div class="lab">入党时间</div><div></div><div class="lab">参加工作时间</div>
+            <div class="lab">出生年月(岁)</div><div></div><div class="lab">出生地</div>
+            <div class="lab">现任职务</div><div style="grid-column:span 3"></div>
+            <div class="lab">拟任职务</div><div style="grid-column:span 3"></div>
+            <div class="lab">简历</div><div class="big" style="grid-column:span 3"></div>
+          </div>
+          <div class="side">
+            <div class="lab" style="background:#2E4881;color:#fff;padding:2px 4px">人员列表:</div>
+            <div class="cmb">张三 ▾</div>
+            <div class="tip">【姓名】：姓名（包括少数民族干部的姓名）用字要固定，不能用同音字代替……</div>
+            <div class="grid"><span>新建</span><span>打开</span><span>保存</span><span>另存为</span></div>
+            <div class="pager"><b>◀</b><b>上一页</b><b>下一页</b><b>▶</b></div>
+            <div class="wide">▭ 切换到宽屏</div>
+          </div>
+        </div>
+      </div>
+      <figcaption>图 2 · 结构示意（简化；仅表达分区与控件类型，不是像素还原）</figcaption>
+    </figure>
+    <figure>
+      <div class="wf">
+        <div class="title">任免表编辑器V3.0　　—　□　✕</div>
+        <div class="body">
+          <div class="form" style="grid-template-columns:1fr 2.6fr">
+            <div class="lab">奖惩情况</div><div style="min-height:52px"></div>
+            <div class="lab">年度考核结果</div><div style="min-height:44px"></div>
+            <div class="lab">任免理由</div><div style="min-height:44px"></div>
+            <div class="lab">家庭主要成员及重要社会关系</div><div style="min-height:120px">表头：称谓｜姓名｜出生日期｜政治面貌｜工作单位及职务（约 10 行）</div>
+            <div class="lab">呈报单位</div><div style="min-height:34px"></div>
+            <div class="lab">身份证号</div><div>　｜计算年龄时间｜填表时间｜填表人</div>
+          </div>
+          <div class="side">
+            <div class="lab" style="background:#2E4881;color:#fff;padding:2px 4px">人员列表:</div>
+            <div class="cmb">张三 ▾</div>
+            <div class="tip">【奖惩情况】：填写重要的奖励或记功、受处分的情况……允许栏内回车换行，最多可输入 652 个汉字。</div>
+            <div class="grid"><span>新建</span><span>打开</span><span>保存</span><span>另存为</span></div>
+            <div class="pager"><b>◀</b><b>上一页</b><b>下一页</b><b>▶</b></div>
+            <div class="wide">▭ 切换到宽屏</div>
+          </div>
+        </div>
+      </div>
+      <figcaption>图 3 · 反面（第 2 页）结构示意</figcaption>
+    </figure>
+  </div>
+
+  <h3>2.3 右侧操作面板（自上而下） <span class="tag a">A</span></h3>
+  <figure>
+    <img src="evidence/editor-page2.jpg" alt="第 2 页截图，可见右侧面板全貌">
+    <figcaption>图 4 · 第 2 页（反面）：右侧面板的结构自上而下为 人员列表 → 提示区 → 图标按钮区 → 翻页 → 切换到宽屏。</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:56px">序</th><th style="width:150px">区域 / 控件</th><th>行为与内容</th></tr>
+    <tr><td>①</td><td>"人员列表:" + 下拉框</td><td>深蓝底白字标签 + 白底下拉（ComboBox）。一个 <code>.lrmx</code> 可含多人，此处切换录入对象。</td></tr>
+    <tr><td>②</td><td>提示区（淡紫灰底，可换行）</td><td><b>随当前焦点字段变化的填写规则</b>：姓名项显示"姓名（包括少数民族干部的姓名）用字要固定，不能用同音字代替……最多允许输入 18 个汉字（包括'·'）"；奖惩项显示"……允许栏内回车换行，最多可输入 652 个汉字"。区下部固定显示技术支持（北京北大软件工程股份有限公司 / 010-61137688 / <code>http://www.2171e.com</code> / 版本:V3.2.1.16），网站为蓝色可点击链接。</td></tr>
+    <tr><td>③</td><td>图标按钮区（2 列 × 6 行，共 12 个）</td><td>新建、打开、保存、另存为、打印预览、打印全部、打印当前页、打印当前表、浏览记录、批量修改、帮助、退出。图标约 32×32 px 蓝色扁平系（文件夹/磁盘/眼睛/打印机/时钟/铅笔/问号/门），下方 9 pt 黑字标签，无边框，只有图标+文字。</td></tr>
+    <tr><td>④</td><td>翻页条</td><td>◀ 上一页 / 下一页 ▶：在<b>同一张表的第 1 页与第 2 页</b>之间切换（不是切换人员）。</td></tr>
+    <tr><td>⑤</td><td>"切换到宽屏"</td><td>深蓝底白字 + 显示器图标；切换单页/宽屏（双页/放大）视图 <span class="tag c">C</span>（官方说明为"单面、双面两种视图编辑和打印预览"）。</td></tr>
+  </table>
+
+  <h3>2.4 表单第 1 页（正面）字段布局 <span class="tag a">A</span></h3>
+  <table>
+    <tr><th style="width:52px">行</th><th style="width:230px">左标签</th><th style="width:180px">中标签</th><th>右标签 / 结构</th></tr>
+    <tr><td>1</td><td>姓名</td><td>性别</td><td>出生年月（"出生年月"与"(岁)"分两行）</td></tr>
+    <tr><td>1–4</td><td colspan="3">右侧为<b>照片区</b>：纵向跨 4 行的空白单元格（无边框按钮，直接粘贴/插入照片）</td></tr>
+    <tr><td>2</td><td>民族</td><td>籍贯</td><td>出生地</td></tr>
+    <tr><td>3</td><td>入党时间（竖排两行："入 党"/"时 间"）</td><td>参加工作时间（"参加工"/"作时间"）</td><td>健康状况</td></tr>
+    <tr><td>4</td><td>专业技术职务（"专业技"/"术职务"）</td><td colspan="2">熟悉专业有何专长（"熟悉专业"/"有何专长"），横向跨 2 列</td></tr>
+    <tr><td>5–8</td><td><b>学历 / 学位</b>（竖排、跨 4 行）</td><td colspan="2">全日制教育（分两行：学历、学位）｜毕业院校系及专业（分两行，字段下沿为<b>点线</b>）；在职教育（同结构）｜毕业院校系及专业</td></tr>
+    <tr><td>9</td><td>现任职务</td><td colspan="2">整行</td></tr>
+    <tr><td>10</td><td>拟任职务</td><td colspan="2">整行</td></tr>
+    <tr><td>11</td><td>拟免职务</td><td colspan="2">整行</td></tr>
+    <tr><td>12</td><td>简历（竖排"简"/"历"）</td><td colspan="2">大文本区，约 200 px 高，内嵌竖直滚动条</td></tr>
+  </table>
+  <p class="small">注：截图中"出生年月(岁)"与"入党时间"等标签是<b>单元格内逐字换行</b>（不是旋转文字），这一点对 Rust 版很重要——用"窄标签列 + 强制逐字换行"就能低成本还原纸质观感。</p>
+
+  <h3>2.5 表单第 2 页（反面）字段布局 <span class="tag a">A</span></h3>
+  <table>
+    <tr><th style="width:230px">左标签（竖排）</th><th>内容区</th></tr>
+    <tr><td>奖惩情况</td><td>多行文本框（高约 100 px），支持回车换行</td></tr>
+    <tr><td>年度考核结果</td><td>多行文本框（约 60 px）</td></tr>
+    <tr><td>任免理由</td><td>多行文本框（约 60 px）</td></tr>
+    <tr><td>家庭主要成员及重要社会关系</td><td><b>子表格</b>，列：称谓｜姓名｜<b>出生日期</b>｜政治面貌｜工作单位及职务；约 10 个空行，行高约 25 px，表头浅灰底、居中</td></tr>
+    <tr><td>呈报单位</td><td>单行</td></tr>
+    <tr><td>身份证号</td><td>底行：身份证号｜计算年龄时间（标签"计算年龄"/"时　间"）｜填表时间（"填表"/"时间"）｜填表人</td></tr>
+  </table>
+  <div class="note">
+    <b>重要差异（影响 Rust 版字段契约）</b>：官方<b>界面</b>家庭成员列名是"<b>出生日期</b>"，而两个仓库共用的 Word 模板 <code>spbmb.docx</code> 该列是"<b>年 龄</b>"（C#/Python 往该列写 <code>NianLing</code>）。即：<b>界面按生日录入，输出按年龄呈现</b>。Rust 版必须区分"编辑器显示字段（出生日期）"与"Word 输出字段（年龄）"，不能把两者混用。
+  </div>
+
+  <h3>2.6 对话框与独立窗口清单</h3>
+  <table>
+    <tr><th style="width:150px">对话框</th><th style="width:90px">证据</th><th>内容要点</th></tr>
+    <tr><td>打开</td><td><span class="tag b">B</span><span class="tag c">C</span></td><td>标准 Windows 打开对话框，过滤 <code>*.lrmx</code>；支持"最近打开文件"与拖拽/双击打开（第三方说明）</td></tr>
+    <tr><td>另存为</td><td><span class="tag a">A</span></td><td>Windows 资源管理器样式；"保存类型"为 <b>任免表编辑器V3.0文件(*.lrmx)</b>；默认文件名 = 姓名（截图为"张三"）</td></tr>
+    <tr><td>打印</td><td><span class="tag b">B</span><span class="tag c">C</span></td><td>纸张 A4 / B5 / A4 档案版（<code>A4.config</code>、<code>B5.config</code>、<code>A4_DangAn.config</code>），可设边距，可自定义表头（如"全国干部人事档案专项审核工作专用"）</td></tr>
+    <tr><td>打印预览</td><td><span class="tag a">A</span><span class="tag b">B</span></td><td>面板按钮 + <code>打印预览.wmv</code> 录像；预览支持单面/双面视图</td></tr>
+    <tr><td>批量修改</td><td><span class="tag a">A</span><span class="tag c">C</span></td><td>可批量改：拟任职务、拟免职务、年度考核结果、任免理由、呈报单位、计算年龄时间、填表时间、填表人（8 项），并可批量打印</td></tr>
+    <tr><td>帮助</td><td><span class="tag b">B</span></td><td><code>Help.CHM</code> + 9 段 wmv 录屏（新建/打开/保存/关闭/打印/打印预览/浏览记录/简历/入党时间）</td></tr>
+    <tr><td>关于 / 版本</td><td><span class="tag a">A</span></td><td>无独立"关于"必要：版本号常驻右侧面板（版本:V3.2.1.16）</td></tr>
+    <tr><td>自动升级</td><td><span class="tag b">B</span></td><td><code>ZZBRMBUpdater.exe</code> + <code>ZZBRMBDownLoader.exe</code> + <code>ZZBRMBService.exe</code>，含《自动升级个性化配置说明.doc》</td></tr>
+    <tr><td>未保存退出确认</td><td><span class="tag d">D</span></td><td>WinForms 应用常规行为，截图未覆盖；需在 CONTRACT 中自行定义</td></tr>
+    <tr><td>字段校验提示</td><td><span class="tag a">A</span><span class="tag c">C</span></td><td>非弹窗式：<b>右侧提示区常驻显示当前字段的填写规则</b>；不合法时"自动校验格式/自动纠错"（第三方说明）——具体提示形态（红框/气泡/MessageBox）未见截图</td></tr>
+  </table>
+</section>
+
+<section id="func">
+  <h2>3. 功能清单</h2>
+  <table>
+    <tr><th style="width:120px">模块</th><th style="width:230px">功能</th><th style="width:88px">入口</th><th style="width:80px">证据</th><th>备注</th></tr>
+    <tr><td rowspan="4">文件</td><td>新建（一张新任免表）</td><td>面板"新建"</td><td><span class="tag a">A</span></td><td>清空 32 字段 + 简历 + 家庭成员 + 照片</td></tr>
+    <tr><td>打开 <code>.lrmx</code></td><td>面板"打开"</td><td><span class="tag a">A</span></td><td>支持最近文件、拖拽、双击关联打开 <span class="tag c">C</span></td></tr>
+    <tr><td>保存 / 另存为 <code>.lrmx</code></td><td>面板"保存/另存为"</td><td><span class="tag a">A</span></td><td>另存为对话框保存类型固定 <code>*.lrmx</code>；默认名=姓名</td></tr>
+    <tr><td>关闭</td><td>面板"退出"</td><td><span class="tag a">A</span></td><td>另有 <code>关闭.wmv</code> 演示</td></tr>
+    <tr><td rowspan="4">录入</td><td>32 个基本字段录入</td><td>纸面单元格</td><td><span class="tag a">A</span></td><td>见 2.4 / 2.5 与 8.2 映射表</td></tr>
+    <tr><td>代码辅助录入（性别/民族/学历/学位等）</td><td>字段内下拉</td><td><span class="tag c">C</span></td><td>安装包含 <code>DmGrp.xml</code>（代码组）佐证</td></tr>
+    <tr><td>长文本（简历/奖惩/考核/理由）</td><td>多行文本域</td><td><span class="tag a">A</span></td><td>官方提示"允许栏内回车换行，最多 652 个汉字"（奖惩项）</td></tr>
+    <tr><td>照片（粘贴/插入、缩放）</td><td>照片区</td><td><span class="tag a">A</span></td><td>截图照片区为空；C# 版按 36.3×49.0 mm 写入</td></tr>
+    <tr><td rowspan="3">多记录</td><td>人员列表切换</td><td>面板下拉</td><td><span class="tag a">A</span></td><td>一个文件内含多人</td></tr>
+    <tr><td>表内翻页（第 1/2 页）</td><td>上一页/下一页</td><td><span class="tag a">A</span></td><td>与"人员"切换是两套独立导航</td></tr>
+    <tr><td>浏览记录</td><td>面板"浏览记录"</td><td><span class="tag a">A</span></td><td>类似"记录游标/历史"功能，配 <code>浏览记录.wmv</code></td></tr>
+    <tr><td rowspan="2">批量</td><td>批量修改（8 个字段）</td><td>面板"批量修改"</td><td><span class="tag a">A</span><span class="tag c">C</span></td><td>拟任/拟免职务、年度考核结果、任免理由、呈报单位、计算年龄时间、填表时间、填表人</td></tr>
+    <tr><td>批量打印</td><td>面板"打印全部"</td><td><span class="tag a">A</span></td><td>"打印当前页 / 打印当前表 / 打印全部"三种粒度</td></tr>
+    <tr><td rowspan="3">输出</td><td>打印预览</td><td>面板"打印预览"</td><td><span class="tag a">A</span></td><td>单/双面视图</td></tr>
+    <tr><td>打印</td><td>打印对话框</td><td><span class="tag b">B</span></td><td>A4 / B5 / A4 档案版三套版式文件</td></tr>
+    <tr><td>导出 Word（Aspose.Words）/ PDF</td><td>菜单/面板</td><td><span class="tag b">B</span></td><td>本次截图未覆盖导出入口；安装包确认存在 Aspose.Words + Interop.Word + PrintWord.dll</td></tr>
+    <tr><td rowspan="3">规范</td><td>字段规则提示</td><td>右侧提示区</td><td><span class="tag a">A</span></td><td>姓名 ≤18 汉字、奖惩 ≤652 汉字等</td></tr>
+    <tr><td>自动校验/自动纠错</td><td>录入时</td><td><span class="tag c">C</span></td><td>如日期格式、年龄自动计算、格式自适应</td></tr>
+    <tr><td>年龄自动计算</td><td>出生年月字段</td><td><span class="tag a">A</span></td><td>"出生年月(岁)"标签 + "计算年龄时间"字段共同决定</td></tr>
+    <tr><td rowspan="3">系统</td><td>切换宽屏</td><td>底部按钮</td><td><span class="tag a">A</span></td><td>单页/宽屏视图</td></tr>
+    <tr><td>帮助（CHM + 录屏）</td><td>面板"帮助"</td><td><span class="tag a">A</span><span class="tag b">B</span></td><td>9 段 wmv</td></tr>
+    <tr><td>自动升级 / 在线下载模板</td><td>独立进程</td><td><span class="tag b">B</span></td><td>Updater/DownLoader/Service 三件套 + 支持电话 4000121860</td></tr>
+  </table>
+</section>
+
+<section id="flow">
+  <h2>4. 典型操作流程</h2>
+
+  <h3>4.1 新建并保存一张表</h3>
+  <p><b>新建</b> → 填写第 1 页（姓名/性别/出生年月(岁)/民族/籍贯/出生地/入党时间/参加工作时间/健康状况/专业技术职务/熟悉专业有何专长/学历学位/现任、拟任、拟免职务/简历）→ 用"下一页"翻到第 2 页（奖惩情况/年度考核结果/任免理由/家庭成员表/呈报单位/身份证号+计算年龄时间+填表时间+填表人）→ <b>保存</b> 或 <b>另存为</b> → 文件名默认取姓名，类型固定 <code>*.lrmx</code>。</p>
+  <p class="small">录入过程中的规则提示来自右侧提示区；年龄由"出生年月 + 计算年龄时间（或填表时间）"推导，与 C# 版 <code>Tools.JiSuanNianLing</code> 一致。</p>
+
+  <h3>4.2 打开既有表并浏览</h3>
+  <p><b>打开</b>（或拖拽/双击/最近文件）→ 若有多个人员，用"人员列表"切换 → 用"上一页/下一页"在正面/反面之间切换 → "浏览记录"可前后翻看历史记录 → 修改后 <b>保存</b>。</p>
+
+  <h3>4.3 批量处理与出表</h3>
+  <p><b>批量修改</b>（统一改拟任职务/拟免职务/考核结果/任免理由/呈报单位/计算年龄时间/填表时间/填表人）→ <b>打印预览</b> 检查版式（A4/B5/档案版）→ <b>打印当前页 / 打印当前表 / 打印全部</b> → 需要电子版时导出 Word/PDF（Aspose.Words）。</p>
+  <div class="note">三种打印粒度的语义（推断，需在 CONTRACT 中固化）：<b>当前页</b>=当前显示的正面或反面；<b>当前表</b>=当前人员的正反两页；<b>全部</b>=文件中所有人员。</div>
+
+  <h3>4.4 视觉/交互上的关键习惯</h3>
+  <ul>
+    <li>操作面板固定在右侧，用户视线不离开表单即可完成文件与打印操作；没有菜单栏意味着<b>所有命令都必须一眼可见</b>。</li>
+    <li>提示区随焦点变化，等于"就地帮助"，官方把填表说明做进了界面。</li>
+    <li>翻页（页）与切人（人员列表）分离，避免长表录入时误切记录。</li>
+    <li>"切换到宽屏"用于小屏设备（官方称按分辨率自适应）。</li>
+  </ul>
+</section>
+
+<section id="visual">
+  <h2>5. 视觉风格要点</h2>
+  <table>
+    <tr><th style="width:170px">项目</th><th>取值（截图像素采样 / 观察）</th></tr>
+    <tr><td>整体风格</td><td>Windows XP/经典主题的"办公表单软件"：蓝色渐变标题栏、细蓝外框、灰白纸面、无圆角、无阴影</td></tr>
+    <tr><td>标题栏</td><td>水平渐变 <span class="sw" style="background:linear-gradient(90deg,#C4D6E4,#D0DDE6)"></span><code>#C4D6E4 → #D0DDE6</code>，文字深蓝黑、9–10 pt</td></tr>
+    <tr><td>窗口/面板强调色</td><td><span class="sw" style="background:#2E4881"></span><code>#2E4881</code>（翻页按钮、"切换到宽屏"按钮、面板标题条底色）</td></tr>
+    <tr><td>表单纸面</td><td><span class="sw" style="background:#FFFFFF"></span><code>#FFFFFF</code>；标签单元格 <span class="sw" style="background:#E9EDF6"></span><code>#E9EDF6</code>（浅蓝灰）</td></tr>
+    <tr><td>表格线</td><td>内部 1 px 浅灰蓝 <code>#DFE3EC</code>～<code>#E9EDF6</code>；表单外框约 2 px 深灰 <code>#5A6472</code></td></tr>
+    <tr><td>右侧提示区</td><td><span class="sw" style="background:#C4C9DC"></span><code>#C4C9DC</code>（淡紫灰），正文黑色；超链接蓝 <code>#1F5791</code></td></tr>
+    <tr><td>图标按钮区</td><td>背景 <span class="sw" style="background:#F4F9FC"></span><code>#F4F9FC</code>，白底细边框包裹；图标 32×32 px，主色约 <code>#3A6EA5</code>，扁平无渐变</td></tr>
+    <tr><td>字体</td><td>中文 <b>宋体（SimSun）9 pt（约 12 px）</b>，标签居中、内容左对齐；按钮文字 9 pt 常规；无粗体强调（仅表头略有加重）</td></tr>
+    <tr><td>尺寸</td><td>标签列宽约 50 px；值列约 78–90 px；基本信息行高 42 px；学历区行高 36 px；右面板宽约 200 px；家庭成员行高约 25 px；照片区约 130×175 px</td></tr>
+    <tr><td>列表/表格</td><td>家庭成员子表格：浅灰表头 + 细网格线 + 空行等距排列；无斑马纹</td></tr>
+    <tr><td>按钮形态</td><td>右侧面板按钮为"图标+文字"的<b>无边框扁平按钮</b>；翻页与宽屏是<b>深蓝实底小按钮</b>；表单内无按钮</td></tr>
+    <tr><td>DPI</td><td>官方说明"按分辨率自动调整窗口大小" <span class="tag c">C</span>；截图为 96 DPI 附近（790×730）</td></tr>
+  </table>
+  <div class="warn">以上色值为 JPEG 截图的采样近似值（±3/通道），用于对齐"观感"而非精确还原；Rust 版建议用设计令牌（token）表达，并允许主题切换，避免把 2000 年代 XP 皮肤硬编码。</div>
+</section>
+
+<section id="cs">
+  <h2>6. 与 C# WinForms 版（LrmxToWord）对照</h2>
+  <p class="small">依据：<code>Form1.Designer.cs</code>、<code>Form1.cs</code>、<code>Program.cs</code>、<code>Tools.cs</code>、<code>GanBu.cs</code>、<code>spbmb.docx</code>。</p>
+
+  <h3>6.1 界面构成</h3>
+  <table>
+    <tr><th style="width:130px">维度</th><th style="width:46%">官方 V3.2.1.16</th><th>C# LrmxToWord</th></tr>
+    <tr><td>窗口</td><td>790×730，标题"任免表编辑器V3.0"，蓝色外框，无菜单栏</td><td>675×494（<code>ClientSize</code>），标题"干部任免审批表转换"，默认 WinForms 标题栏</td></tr>
+    <tr><td>主体布局</td><td>纸面表单 + 右侧 200 px 操作面板</td><td>上下两个 <code>GroupBox</code>：「选择目录」60 px 高 +「转换进度」404 px 高</td></tr>
+    <tr><td>输入控件</td><td>表格化单元格（32 字段 + 简历 + 家庭成员子表 + 照片区）</td><td>1 个 <code>TextBox</code> 显示目录路径（<code>label1</code>「选择文件夹」+ <code>button1</code>/<code>button2</code>/<code>button3</code>）</td></tr>
+    <tr><td>列表</td><td>人员列表 ComboBox（多记录）</td><td><code>DataGridView</code> 两列：<code>文件名</code>（表头"中组部格式"，250 px）、<code>word文件</code>（表头"word文件"，250 px），只读、无增删行</td></tr>
+    <tr><td>对话框</td><td>打开/另存为/打印/打印预览/批量修改/帮助/升级</td><td>仅 <code>FolderBrowserDialog</code> 一个；异常与提示用 <code>MessageBox</code></td></tr>
+    <tr><td>图标/视觉</td><td>自绘图标按钮、配色、提示区</td><td>纯默认控件（<code>UseVisualStyleBackColor</code>），无图标、无样式</td></tr>
+    <tr><td>菜单/快捷键</td><td>无菜单；有可配置快捷键 <code>ShortcutKey.xml</code></td><td>无菜单、无快捷键</td></tr>
+  </table>
+
+  <h3>6.2 能力对照</h3>
+  <table>
+    <tr><th style="width:150px">能力</th><th style="width:120px">官方</th><th style="width:120px">C# 版</th><th>说明</th></tr>
+    <tr><td>编辑 <code>.lrmx</code> 字段</td><td>✅ 全部 32 字段</td><td>❌ 只读解析</td><td>C# 版只能读，不能改、不能存回 <code>.lrmx</code></td></tr>
+    <tr><td>批量 <code>.lrmx</code> → Word</td><td>✅（Aspose.Words）</td><td>✅（NPOI，<code>spbmb.docx</code>）</td><td>C# 输出 <code>.\\docx\\&lt;源相对路径&gt;\\&lt;名&gt;-任免审批表.docx</code></td></tr>
+    <tr><td>Excel 导出</td><td>✅ 名册/简历导出</td><td>✅ 固定 11 列写 <code>.\\export.xlsx</code></td><td>列：姓名/性别/出生年月/年龄/参加工作时间/入党时间/开始时间/结束时间/时间差/时间差2/经历</td></tr>
+    <tr><td>打印 / 预览</td><td>✅ A4/B5/档案版</td><td>❌</td><td>Rust 版必须自建打印管线</td></tr>
+    <tr><td>照片</td><td>✅ 界面内粘贴/缩放</td><td>✅ 仅写入 Word（Base64→JPEG，363×490 千分之一毫米单位）</td><td>Python 版为 1,296,000×1,728,000 EMU（36×48 mm），与 C# 的 3.63×4.9 cm 略有差异</td></tr>
+    <tr><td>校验/纠错</td><td>✅ 规则提示 + 自动纠错</td><td>❌</td><td>C# 解析异常只写 NLog，界面无提示</td></tr>
+    <tr><td>错误可见性</td><td>提示区常驻</td><td>仅一条 <code>MessageBox</code>："必须先选择目录，或者所选目录下没有任免表文件"</td><td>单文件失败静默跳过</td></tr>
+  </table>
+
+  <h3>6.3 C# 版实现层面的已知缺陷（Rust 版应修正并记入 CONTRACT）</h3>
+  <table>
+    <tr><th style="width:46px">#</th><th style="width:210px">位置</th><th>问题</th><th style="width:210px">Rust 版处理</th></tr>
+    <tr><td>1</td><td><code>button2_Click</code></td><td><code>filePath.Substring(3)</code> 假定 Windows 盘符路径（<code>C:\</code>），UNC/相对路径会抛异常</td><td>用相对路径 API（<code>strip_prefix</code>）</td></tr>
+    <tr><td>2</td><td><code>listDirectory</code></td><td><code>Name.EndsWith("lrmx")</code> 大小写敏感；仅按扩展名，不校验内容</td><td>忽略大小写 + 读取 XML 根节点校验</td></tr>
+    <tr><td>3</td><td><code>button3_Click</code></td><td>导出简历后把每行"word文件"列写成 <code>"OK"</code>，覆盖了原本的 docx 路径（副作用）</td><td>进度列与结果列分离</td></tr>
+    <tr><td>4</td><td><code>LrmxToDocx</code></td><td>每次转换都重新打开模板；失败仅记日志，界面仍显示"成功"路径</td><td>模板缓存 + 逐条结果状态机</td></tr>
+    <tr><td>5</td><td><code>LrmxToClass</code></td><td>用反射按字段名赋值，缺失字段抛 <code>NullReference</code> 后整体降级为空对象</td><td>显式字段映射 + 逐字段诊断</td></tr>
+    <tr><td>6</td><td>同上传</td><td>输出目录硬编码 <code>.\docx\</code>、Excel 硬编码 <code>.\export.xlsx</code>，依赖当前工作目录（从 VS 启动与双击启动行为不同）</td><td>输出路径显式选择并记忆</td></tr>
+    <tr><td>7</td><td><code>JiSuanNianLing</code></td><td>优先级为"计算年龄时间 &gt; 填表时间 &gt; 当前月"，且 <code>countAage</code> 只比较年月；与官方语义需实测确认</td><td>先按此实现并在 CONTRACT 标注待验证</td></tr>
+    <tr><td>8</td><td>模板</td><td><code>spbmb.docx</code> 家庭成员列为"年龄"（官方界面为"出生日期"）；Python 侧 <code>spbmb1.docx</code> 缺少"审批机关意见（盖章）"段落</td><td>统一模板版本，并区分界面字段与输出字段</td></tr>
+  </table>
+</section>
+
+<section id="py">
+  <h2>7. 与 Python / PySide6 版对照（现状基线）</h2>
+  <table>
+    <tr><th style="width:150px">窗口</th><th>构成</th><th style="width:170px">与官方差距</th></tr>
+    <tr><td><code>MainWindow</code>（批量转换器，750×600）</td><td>「选择目录」<code>GroupBox</code>：路径框 + 选择文件夹 / 开始转换 / 导出简历；「转换进度」<code>GroupBox</code>：两列 <code>QTableWidget</code>（中组部格式 .lrmx / Word 文件 .docx）；后台 <code>WorkerThread</code></td><td>与官方主界面完全不同；等价于 C# 版的现代化外壳</td></tr>
+    <tr><td><code>SequoiaMainWindow</code>（1000×750）</td><td>左侧边栏（文件：新建/打开/保存/另存为/打印预览；处理：批量修改/批量导出 Word/输出 Excel；导航：上一个/下一个/人员排序）+ 右侧只读详情（6 个 <code>GroupBox</code>：基本信息/学历学位/职务信息/简历/家庭成员/呈报单位及填报信息 + 130×173 照片占位）</td><td>信息架构最接近官方（纸面字段分组）；但只读、无分页、无打印，且 side bar 有 6 项为占位（点击弹"尚未实现"）</td></tr>
+    <tr><td>视觉</td><td>macOS 浅色 QSS：<code>#F9F9F9</code> 背景、<code>#007AFF</code> 选中、8 px 圆角、13 px 字号</td><td>与官方 XP 蓝灰表单风格差异大；Rust 版需另定令牌</td></tr>
+  </table>
+  <p class="small">可复用资产：Python 侧的字段解析（<code>lrmx_parser.py</code>）、Word 填充（<code>word_writer_docx.py</code>，含单元格格式恢复与照片 <code>1296000×1728000 EMU</code>）、Excel 导出（<code>excel_writer.py</code>，<code>年+月</code> 与 <code>F2</code> 时间差）均可作为 Rust 移植的对照实现。</p>
+</section>
+
+<section id="rust">
+  <h2>8. 对 Rust 全平台版 GUI 的直接影响</h2>
+
+  <h3>8.1 架构建议（照抄官方的信息架构，而不是照抄控件）</h3>
+  <table>
+    <tr><th style="width:170px">层</th><th>建议</th><th style="width:230px">理由/依据</th></tr>
+    <tr><td>窗口骨架</td><td>单文档主窗口＝<code>表单区</code>（可滚动、两页）+ <code>右侧操作栏</code>（≥880 px 宽时固定 200 px；窄屏折叠为顶部工具条）+ <code>底部分页条</code></td><td>官方无菜单栏、命令全在右侧面板；折叠策略解决跨平台小窗口问题</td></tr>
+    <tr><td>表单渲染</td><td>用"自绘表格布局"（固定的行列模板 + 单元格控件），不要用通用表单生成器</td><td>官方视觉本质是"打印纸的数字化"，标签逐字换行、点线、合并单元格都必须可控</td></tr>
+    <tr><td>翻页模型</td><td><code>Page::Front / Page::Back</code> 两态；<b>人员选择</b>与<b>页面切换</b>是两套独立状态</td><td>截图证据：人员列表 ComboBox + 上一页/下一页并存</td></tr>
+    <tr><td>提示系统</td><td>焦点/悬停 → 右侧（或底部）输出字段规则；规则表用数据驱动（长度、字符集、格式）</td><td>官方把填表说明做进界面；也是"校验提示"的载体</td></tr>
+    <tr><td>文档模型</td><td><code>Document { persons: Vec<Person>, current: usize, template_version: String }</code>；<code>Person</code> = 32 字段 + <code>Vec<ResumeLine></code> + <code>Vec<FamilyMember></code> + <code>Option<Photo></code></td><td>官方一个 <code>.lrmx</code> 可含多人；字段命名沿用 XML 元素名，便于与 Python/C# 对齐</td></tr>
+    <tr><td>命令层</td><td>12 个命令（新建/打开/保存/另存为/打印预览/打印全部/打印当前页/打印当前表/浏览记录/批量修改/帮助/退出）+ 撤销栈</td><td>与官方面板一一对应，便于验收"功能对等"</td></tr>
+    <tr><td>打印/导出</td><td>打印走系统打印（PDF 中间层）＋ A4/B5/档案版三套版式；Word 导出按 <code>spbmb.docx</code> 模板</td><td>官方用 PrintWord.dll + A4/B5/档案版；Rust 无 Aspose，需自建 docx 写入（可比照 python-docx 实现）</td></tr>
+    <tr><td>平台适配</td><td>字体：Noto Serif CJK / 思源宋体 备用链；DPI：按可用尺寸自动选"单页/宽屏"</td><td>官方"按分辨率自动调整窗口大小"与"切换到宽屏"</td></tr>
+  </table>
+
+  <h3>8.2 字段映射（界面标签 ↔ 代码属性 ↔ <code>.lrmx</code> 元素）</h3>
+  <table>
+    <tr><th style="width:52px">页</th><th style="width:230px">界面标签（官方）</th><th style="width:290px">属性名（C#/Python 共用）</th><th>备注</th></tr>
+    <tr><td>1</td><td>姓名</td><td><code>XingMing</code></td><td>≤18 汉字（含"·"），少数民族姓名用字固定</td></tr>
+    <tr><td>1</td><td>性别</td><td><code>XingBie</code></td><td>代码辅助录入</td></tr>
+    <tr><td>1</td><td>出生年月(岁)</td><td><code>ChuShengNianYue</code> + <code>NianLing</code></td><td>YYYYMM；岁数由年龄算法推导，界面显示"YYYY.MM（N岁）"</td></tr>
+    <tr><td>1</td><td>民族 / 籍贯 / 出生地</td><td><code>MinZu</code> / <code>JiGuan</code> / <code>ChuShengDi</code></td><td>籍贯项对应 XML <code>JiGuan</code>（C# 注释亦写"籍贯"）</td></tr>
+    <tr><td>1</td><td>入党时间 / 参加工作时间 / 健康状况</td><td><code>RuDangShiJian</code> / <code>CanJiaGongZuoShiJian</code> / <code>JianKangZhuangKuang</code></td><td>另有 <code>入党时间.wmv</code> 专项帮助</td></tr>
+    <tr><td>1</td><td>专业技术职务 / 熟悉专业有何专长</td><td><code>ZhuanYeJiShuZhiWu</code> / <code>ShuXiZhuanYeYouHeZhuanChang</code></td><td></td></tr>
+    <tr><td>1</td><td>全日制教育（学历/学位）、毕业院校系及专业</td><td><code>QuanRiZhiJiaoYu_XueLi</code> / <code>_XueWei</code> / <code>_XueLi_BiYeYuanXiaoXi</code> / <code>_XueWei_BiYeYuanXiaoXi</code></td><td>每格两行</td></tr>
+    <tr><td>1</td><td>在职教育（同上）</td><td><code>ZaiZhiJiaoYu_*</code> 四项</td><td></td></tr>
+    <tr><td>1</td><td>现任职务 / 拟任职务 / 拟免职务</td><td><code>XianRenZhiWu</code> / <code>NiRenZhiWu</code> / <code>NiMianZhiWu</code></td><td>批量修改项</td></tr>
+    <tr><td>1</td><td>简历</td><td><code>JianLi: Vec&lt;JianLi{ KaiShiNianYue, JieSuNianYue, JingLi }&gt;</code></td><td>以数字开头为新行；<code>-- / —— / - / —</code> 分隔年月与经历</td></tr>
+    <tr><td>2</td><td>奖惩情况 / 年度考核结果 / 任免理由</td><td><code>JiangChengQingKuang</code> / <code>NianDuKaoHeJieGuo</code> / <code>RenMianLiYou</code></td><td>奖惩 ≤652 汉字，可换行</td></tr>
+    <tr><td>2</td><td>家庭主要成员及重要社会关系（称谓/姓名/出生日期/政治面貌/工作单位及职务）</td><td><code>JiaTingChengYuan: Vec&lt;{ ChengWei, XingMing, ChuShengRiQi, NianLing, ZhengZhiMianMao, GongZuoDanWeiJiZhiWu }&gt;</code></td><td><b>界面录生日、Word 出年龄</b>；年龄随"计算年龄时间/填表时间"重算</td></tr>
+    <tr><td>2</td><td>呈报单位</td><td><code>ChengBaoDanWei</code></td><td>批量修改项</td></tr>
+    <tr><td>2</td><td>身份证号</td><td><code>ShenFenZheng</code></td><td>可反推出生年月（15/18 位）</td></tr>
+    <tr><td>2</td><td>计算年龄时间 / 填表时间 / 填表人</td><td><code>JiSuanNianLingShiJian</code> / <code>TianBiaoShiJian</code> / <code>TianBiaoRen</code></td><td>前两项参与年龄计算；均为批量修改项</td></tr>
+    <tr><td>隐藏</td><td>照片 / 版本</td><td><code>ZhaoPian</code>（Base64 JPEG）/ <code>Version</code></td><td>版本用于兼容校验</td></tr>
+  </table>
+
+  <h3>8.3 必须逐条复刻的行为（P0 契约候选）</h3>
+  <ul>
+    <li>字段集合、命名、<code>.lrmx</code> XML 结构完全沿用（Rust 侧 serde 结构体字段名 = XML 元素名）。</li>
+    <li>年龄算法：<code>计算年龄时间 &gt; 填表时间 &gt; 当前月</code>，按年月比较（<code>Tools.JiSuanNianLing/countAage</code>）；出生年月缺失时由身份证推导（15 位补 "19"）。</li>
+    <li>简历拆分：仅"数字开头"的行才算新条目；续行以空格并入上一条经历；结束年月为空时 Word 输出用 "<code>--    &lt;空白&gt;</code>" 占位。</li>
+    <li>保存文件名默认取姓名；保存类型固定 <code>*.lrmx</code>。</li>
+    <li>打印三粒度：当前页 / 当前表 / 全部；纸张 A4 / B5 / A4 档案版。</li>
+    <li>批量修改字段集（8 项）与"批量打印"。</li>
+    <li>一个文件多人：人员列表切换 + 独立分页。</li>
+  </ul>
+
+  <h3>8.4 建议改进（记入 CONTRACT "修正项"）</h3>
+  <ul>
+    <li>错误可见性：逐文件结果状态（成功/失败+原因），替代 C# 的静默日志；提供"打开日志目录"。</li>
+    <li>路径健壮性：跨平台相对路径、中文/空格/UNC 路径、只读目录、输出目录冲突。</li>
+    <li>校验集中化：字段级规则（长度/字符集/日期）驱动提示区与保存前检查，避免"能存不能过审"。</li>
+    <li>模板版本化：固化 <code>spbmb</code> 模板哈希，避免"界面出生日期 vs 模板年龄"这类错位；同时补齐 Python 模板缺的"审批机关意见（盖章）"段。</li>
+    <li>照片规格：统一为 36×48 mm（Python 值）并做 EXIF 方向/DPI 处理；官方截图中照片区约 130×175 px。</li>
+    <li>快捷键：对齐 <code>ShortcutKey.xml</code> 的思路，提供可配置快捷键表（Ctrl+N/O/S/Shift+S、Ctrl+P、PgUp/PgDn 翻页、F1 帮助）。</li>
+    <li>深色/高 DPI：官方是 2000 年代 XP 皮肤，Rust 版建议"官方灰蓝"与"现代"两套主题，默认靠近官方。</li>
+  </ul>
+
+  <h3>8.5 视觉还原清单（给 GUI 实现者的硬指标）</h3>
+  <table>
+    <tr><th style="width:190px">元素</th><th>指标</th></tr>
+    <tr><td>表单纸张</td><td>白底；标签列 50 px、值列 78–90 px（96 DPI 基准，按缩放比例放大）；行高 42 px（基本信息）/36 px（学历）</td></tr>
+    <tr><td>标签样式</td><td>浅蓝灰底 <code>#E9EDF6</code>、居中、宋体 9 pt；"入党时间""简历""奖惩情况"等按<b>单字换行</b>竖排</td></tr>
+    <tr><td>网格线</td><td>1 px <code>#DFE3EC</code>；外框 2 px <code>#5A6472</code>；学历"毕业院校系及专业"下方为<b>点线</b></td></tr>
+    <tr><td>右侧面板</td><td>宽 200 px；标题条深蓝 <code>#2E4881</code>；提示区 <code>#C4C9DC</code>；按钮区 <code>#F4F9FC</code>；图标 32 px + 9 pt 标签，两列六行</td></tr>
+    <tr><td>底部</td><td>右侧"◀ 上一页 / 下一页 ▶"深蓝小按钮 + 全宽"切换到宽屏"按钮</td></tr>
+    <tr><td>照片位</td><td>约 130×175 px，位于出生年月右侧，纵向跨 4 行</td></tr>
+  </table>
+</section>
+
+<section id="unknown">
+  <h2>9. 无法验证的部分（明确留白）</h2>
+  <table>
+    <tr><th style="width:230px">项</th><th>状态与原因</th><th style="width:260px">后续取证建议</th></tr>
+    <tr><td>官方程序实机运行/交互</td><td><b>未验证</b>：沙箱为 Linux，无 Wine/Mono/.NET；REA 桌面仅 Linux 应用</td><td>在 Windows 机器上安装后录屏；或用 Windows 沙箱镜像跑 REA</td></tr>
+    <tr><td><code>ZZBRMB.exe</code> 内部窗体资源</td><td><b>未获取</b>：InstallShield 21 私有 <code>data1.cab</code>，本机无 unshield；7-Zip 无法识别</td><td>Windows 下安装后对安装目录做 ILSpy/ResourceHacker 分析，导出全部窗体与图标</td></tr>
+    <tr><td>导出 Word/PDF 的确切入口与选项</td><td><b>未验证</b>：安装包证明存在 Aspose.Words + Interop.Word + PrintWord.dll，但截图未覆盖导出对话框</td><td>实测"文件"相关入口；比对官方导出的 docx 与 <code>spbmb.docx</code> 差异</td></tr>
+    <tr><td>校验提示的具体形态</td><td><b>部分</b>：右侧提示区已实证；错误态（红框/气泡/弹窗）未见</td><td>故意输入超长姓名、非法日期，录屏观察</td></tr>
+    <tr><td>左上角"紫底黑×"控件</td><td><b>未识别</b>：截图两页同位置均有，语义不明</td><td>实机点按确认（可能是清除/关闭当前表/页签）</td></tr>
+    <tr><td>"浏览记录"的真实语义</td><td><b>未验证</b>：推测为记录游标/历史浏览，与"最近文件"不同</td><td>实机操作确认</td></tr>
+    <tr><td>打印边距/表头自定义</td><td><b>第三方描述</b>：A4/B5/档案版 + 自定义抬头</td><td>解出 <code>A4.config</code> 后读默认值</td></tr>
+    <tr><td>快捷键默认值</td><td><b>未获取</b>：<code>ShortcutKey.xml</code> 在载荷内</td><td>安装后读取该 XML</td></tr>
+    <tr><td>年龄算法与官方一致性</td><td><b>未验证</b>：现按 C# <code>Tools</code> 语义推断</td><td>构造边界样本（生日当月/跨年/空生日）与官方输出比对</td></tr>
+  </table>
+</section>
+
+<section id="legal">
+  <h2>10. 合规说明与文件清单</h2>
+  <h3>10.1 合规边界</h3>
+  <ul>
+    <li>本次仅做<b>互操作与界面研究</b>：下载官方公开安装包、读取其公开文件清单、引用公开培训资料中的界面截图；<b>未绕过授权/许可/加密</b>（未尝试破解 <code>data1.cab</code> 的授权机制，仅因工具缺失未能解包）。</li>
+    <li><b>未接触任何真实干部数据</b>：全程无 <code>.lrmx</code> 业务样本；截图中姓名"张三"为公开培训材料中的示例。</li>
+    <li><b>未复制专有代码或素材进参考仓库</b>：<code>LrmxForPython</code>、<code>LrmxToWord</code> 两个仓库的工作树与版本库均未改动（报告与截图放在新建的未跟踪目录 <code>reports/official-win-ui-study/</code>，可随时删除）。</li>
+    <li>安装包本体保存在沙箱临时目录（<code>/tmp/rea_pkg/</code>），<b>未放入工作区</b>，不会随仓库提交。</li>
+    <li>截图为第三方公开培训 PDF 的页面图像，仅作内部比对引用，不宜再分发；Rust 版实现请按描述重绘，不要直接使用官方图标/位图。</li>
+  </ul>
+
+  <h3>10.2 交付文件</h3>
+  <table>
+    <tr><th style="width:330px">路径</th><th>说明</th></tr>
+    <tr><td><code>reports/official-win-ui-study/report.html</code></td><td>本报告（主交付物）</td></tr>
+    <tr><td><code>reports/official-win-ui-study/report.md</code></td><td>同内容纯文本版，便于检索/引用</td></tr>
+    <tr><td><code>reports/official-win-ui-study/evidence/editor-page1.jpg</code></td><td>官方编辑器正面（第 1 页）截图</td></tr>
+    <tr><td><code>reports/official-win-ui-study/evidence/editor-page2.jpg</code></td><td>官方编辑器反面（第 2 页）截图</td></tr>
+    <tr><td><code>reports/official-win-ui-study/evidence/save-as-dialog.jpg</code></td><td>"另存为"对话框（保存类型 <code>*.lrmx</code>、默认文件名=姓名）</td></tr>
+  </table>
+
+  <h3>10.3 关键参数留档</h3>
+  <div class="kv">
+    <b>官方版本</b><span>V3.2.1.16（右侧面板显示"版本:V3.2.1.16"；安装器 FileVersion 3.2.1.16）</span>
+    <b>下载页</b><span><code>https://www.12371.cn/zgrjxz/rmbbjq/</code>（标注 52.8M，技术支持热线 4000121860）</span>
+    <b>RAR</b><span>55,366,591 B · SHA-256 <code>da253d773ef3cb295d60a141d6f8de8217e3e106734c445b22bff5cb750912c9</code></span>
+    <b>Setup.exe</b><span>57,844,754 B · 2018-05-03 · SHA-256 <code>5602445c5f2e5f7d7bb95851f5b0326f2bf91f53051ed15f18e68ce3f74af8c3</code></span>
+    <b>安装器</b><span>InstallShield 21.0.289 / InstallScript / Unicode</span>
+    <b>截图来源</b><span>公开培训 PDF《任免表编辑器 V3.0 使用指南》（zjtongde.com，2021-03-24），页内 6 张图中 3 张为编辑器界面</span>
+  </div>
+</section>
+
+<p class="small" style="text-align:center;margin-top:26px">本报告基于静态资源分析与公开截图，未在 Windows 环境实机运行官方程序；相关留白见第 9 节。</p>
+</div>
+</body>
+</html>
